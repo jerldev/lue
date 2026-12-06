@@ -68,6 +68,14 @@ class Lue:
         self.note_input_mode = False
         self.note_buffer = ""
         self.note_error = ""
+        # Quote capture (from a drag selection) state
+        self.quote_input_mode = False
+        self.quote_author_buffer = ""
+        self.quote_error = ""
+        self.quote_pending_text = ""
+        self.quote_pending_position = ""
+        self.quote_candidate_text = ""
+        self.quote_candidate_position = ""
         self.chapter_index_panel_x = 0
         self.chapter_index_panel_y = 0
         self.chapter_index_panel_width = 0
@@ -213,10 +221,12 @@ class Lue:
             self.note_input_mode = False
             self.note_buffer = ""
             return
-        book_title = os.path.splitext(os.path.basename(self.file_path))[0]
-        position_label = f"cap {self.chapter_idx + 1}, párrafo {self.paragraph_idx + 1}"
+        position_label = self._current_position_label()
         try:
-            notes.append_note(notes.get_notes_path(book_title), note_text, position_label)
+            notes.append_note(self.book_title, note_text, position_label)
+        except notes.NotesFileError:
+            self.note_error = "El archivo de notas está dañado; no se sobrescribió."
+            return
         except OSError as e:
             logging.error("Failed to save note: %s", e)
             self.note_error = "No se pudo guardar la nota (disco o permisos). Enter reintenta."
@@ -224,6 +234,66 @@ class Lue:
         self.note_input_mode = False
         self.note_buffer = ""
         self.note_error = ""
+        self._set_status("✓ Nota guardada")
+
+    def _current_position_label(self):
+        """Reading position label shared by notes and quotes."""
+        return f"cap {getattr(self, 'chapter_idx', 0) + 1}, párrafo {getattr(self, 'paragraph_idx', 0) + 1}"
+
+    async def _handle_start_quote(self):
+        """Open the author prompt for the text copied by the last drag."""
+        text = getattr(self, 'quote_candidate_text', '').strip()
+        if not text:
+            return False
+        self.quote_pending_text = text
+        self.quote_pending_position = getattr(self, 'quote_candidate_position', '')
+        self.quote_candidate_text = ""
+        self.quote_candidate_position = ""
+        self.quote_input_mode = True
+        self.quote_author_buffer = ""
+        self.quote_error = ""
+        if not self.is_paused:
+            self.is_paused = True
+            self._save_extended_progress()
+            await audio.stop_and_clear_audio(self)
+        asyncio.create_task(ui.display_ui(self))
+        return True
+
+    def _cancel_quote(self):
+        """Discard the pending quote without writing anything."""
+        self.quote_input_mode = False
+        self.quote_author_buffer = ""
+        self.quote_error = ""
+        self.quote_pending_text = ""
+        self.quote_pending_position = ""
+
+    def _save_quote(self):
+        """Save the pending quote with its manual author; empty author cancels."""
+        author = self.quote_author_buffer.strip()
+        if not author:
+            self._cancel_quote()
+            return
+        text = getattr(self, 'quote_pending_text', '').strip()
+        if not text:
+            self._cancel_quote()
+            return
+        try:
+            notes.append_note(
+                self.book_title,
+                text,
+                getattr(self, 'quote_pending_position', ''),
+                note_type="cita",
+                author=author,
+            )
+        except notes.NotesFileError:
+            self.quote_error = "El archivo de notas está dañado; no se sobrescribió."
+            return
+        except OSError as e:
+            logging.error("Failed to save quote: %s", e)
+            self.quote_error = "No se pudo guardar la cita (disco o permisos). Enter reintenta."
+            return
+        self._cancel_quote()
+        self._set_status("✓ Cita guardada")
 
     async def _jump_to_search_match(self, chapter_idx, paragraph_idx, sentence_idx):
         """Jump to a search match and close the search overlay."""
@@ -343,6 +413,13 @@ class Lue:
         self.bookmark_menu_selection_idx = 0
         self.bookmark_menu_scroll_offset = 0
         self.bookmarks = []
+        # Notes and quotes list modal
+        self.show_notes_menu = False
+        self.notes_menu_selection_idx = 0
+        self.notes_menu_scroll_offset = 0
+        self.notes_menu_filter = 'all'
+        self.notes_menu_entries = []
+        self.notes_menu_error = ''
         
         # Rendering state
         self.last_rendered_state = None
@@ -846,6 +923,9 @@ class Lue:
         self.selection_active = False
         self.selection_start = None
         self.selection_end = None
+        # A new click discards a quote offered by a previous drag.
+        self.quote_candidate_text = ""
+        self.quote_candidate_position = ""
 
     async def _handle_selection_move(self, screen_pos):
         """Extend the in-progress selection while dragging."""
@@ -877,8 +957,18 @@ class Lue:
             and self.selection_start != self.selection_end
         )
         if dragged:
+            selected = self._get_selected_text()
             copied = self._handle_copy_selection()
-            self._set_status('✓ Copiado al portapapeles' if copied else '✗ No se pudo copiar')
+            if copied and selected:
+                # Remember the text so Enter can turn it into a quote after
+                # the copy cleared the visual selection.
+                self.quote_candidate_text = selected
+                self.quote_candidate_position = self._current_position_label()
+                self._set_status('✓ Copiado · Enter: guardar cita')
+            else:
+                self.quote_candidate_text = ""
+                self.quote_candidate_position = ""
+                self._set_status('✓ Copiado al portapapeles' if copied else '✗ No se pudo copiar')
             asyncio.create_task(ui.display_ui(self))
             return
         self.selection_active = False
@@ -1100,6 +1190,104 @@ class Lue:
         else:
             await audio.stop_and_clear_audio(self)
         asyncio.create_task(ui.display_ui(self))
+
+    async def _handle_toggle_notes_menu(self):
+        """Open/close the notes and quotes list; pause audio while open."""
+        self.show_notes_menu = not self.show_notes_menu
+        if self.show_notes_menu:
+            self.show_recent_menu = False
+            self.show_chapter_index = False
+            self.show_search = False
+            self.show_voice_menu = False
+            self.show_bookmark_menu = False
+            self.notes_menu_selection_idx = 0
+            self.notes_menu_scroll_offset = 0
+            self.notes_menu_filter = 'all'
+            self.notes_menu_error = ''
+            try:
+                self.notes_menu_entries = notes.load_notes(self.book_title)
+            except (notes.NotesFileError, OSError) as e:
+                logging.error("Failed to load notes: %s", e)
+                self.notes_menu_entries = []
+                self.notes_menu_error = 'No se pudo leer el archivo de notas.'
+            if not self.is_paused:
+                self.is_paused = True
+                self._save_extended_progress()
+                await audio.stop_and_clear_audio(self)
+        asyncio.create_task(ui.display_ui(self))
+
+    def _filtered_notes_entries(self):
+        """Entries currently shown by the notes modal filter."""
+        entries = getattr(self, 'notes_menu_entries', [])
+        mode = getattr(self, 'notes_menu_filter', 'all')
+        if mode == 'nota':
+            return [entry for entry in entries if entry.get('type') != 'cita']
+        if mode == 'citas':
+            return [entry for entry in entries if entry.get('type') == 'cita']
+        return list(entries)
+
+    def _cycle_notes_menu_filter(self):
+        """Cycle the modal filter: all -> #nota -> #citas -> all."""
+        modes = ('all', 'nota', 'citas')
+        current = getattr(self, 'notes_menu_filter', 'all')
+        self.notes_menu_filter = modes[(modes.index(current) + 1) % len(modes)] if current in modes else 'all'
+        self.notes_menu_selection_idx = 0
+        self.notes_menu_scroll_offset = 0
+        self._update_notes_menu_scroll()
+        asyncio.create_task(ui.display_ui(self))
+
+    def _update_notes_menu_scroll(self):
+        """Keep the selected entry visible inside the notes modal."""
+        total = len(self._filtered_notes_entries())
+        _, height = ui.get_terminal_size()
+        max_visible = max(1, min(15, height - 6))
+        offset = self.notes_menu_scroll_offset
+        if offset > total - max_visible:
+            offset = max(0, total - max_visible)
+        if offset < 0:
+            offset = 0
+        sel = self.notes_menu_selection_idx
+        if sel < offset:
+            offset = sel
+        if sel >= offset + max_visible:
+            offset = max(0, sel - max_visible + 1)
+        self.notes_menu_scroll_offset = offset
+
+    async def _open_notes_browser(self):
+        """Open the book's notes HTML with the default browser."""
+        if notes.open_notes_in_browser(self.book_title):
+            self._set_status('✓ Abriendo notas en el navegador')
+        else:
+            self._set_status('✗ Todavía no hay archivo de notas')
+
+    async def _handle_notes_menu_command(self, cmd):
+        """Consume a command while the notes modal is open; False = not consumed."""
+        if not self.show_notes_menu:
+            return False
+        total = len(self._filtered_notes_entries())
+        nav_up = cmd in ['prev_sentence', 'prev_paragraph', 'scroll_up', 'scroll_page_up', 'wheel_scroll_up', 'move_to_beginning']
+        nav_down = cmd in ['next_sentence', 'next_paragraph', 'scroll_down', 'scroll_page_down', 'wheel_scroll_down', 'move_to_end']
+        if nav_up and total:
+            self.notes_menu_selection_idx = (self.notes_menu_selection_idx - 1) % total
+            self._update_notes_menu_scroll()
+            asyncio.create_task(ui.display_ui(self))
+            return True
+        if nav_down and total:
+            self.notes_menu_selection_idx = (self.notes_menu_selection_idx + 1) % total
+            self._update_notes_menu_scroll()
+            asyncio.create_task(ui.display_ui(self))
+            return True
+        if cmd == 'notes_menu_cycle_filter':
+            self._cycle_notes_menu_filter()
+            return True
+        if cmd == 'select_menu_item':
+            await self._open_notes_browser()
+            return True
+        if cmd == 'toggle_notes_menu':
+            self.show_notes_menu = False
+            asyncio.create_task(ui.display_ui(self))
+            return True
+        return False
 
     def _increase_speed(self):
         """Increase playback speed."""
@@ -1780,6 +1968,10 @@ class Lue:
                 await self._handle_toggle_bookmark_menu()
                 continue
 
+            if cmd == 'toggle_notes_menu':
+                await self._handle_toggle_notes_menu()
+                continue
+
             if cmd == 'delete_bookmark':
                 await self._handle_bookmark_delete()
                 continue
@@ -1844,6 +2036,18 @@ class Lue:
 
             if self.show_bookmark_menu:
                 if await self._handle_bookmark_menu_command(cmd):
+                    continue
+                if cmd == 'quit':
+                    pass
+                elif cmd == '_resize':
+                    pass
+                elif isinstance(cmd, tuple):
+                    pass
+                else:
+                    continue
+
+            if self.show_notes_menu:
+                if await self._handle_notes_menu_command(cmd):
                     continue
                 if cmd == 'quit':
                     pass
@@ -1922,6 +2126,31 @@ class Lue:
                 self._handle_note_save()
                 asyncio.create_task(ui.display_ui(self))
                 continue
+
+            # Quote author input (after Enter on a copied selection)
+            if isinstance(cmd, tuple) and cmd and cmd[0] == 'quote_char':
+                self.quote_author_buffer += cmd[1]
+                self.quote_error = ""
+                asyncio.create_task(ui.display_ui(self))
+                continue
+            if cmd == 'quote_backspace':
+                self.quote_author_buffer = self.quote_author_buffer[:-1]
+                self.quote_error = ""
+                asyncio.create_task(ui.display_ui(self))
+                continue
+            if cmd == 'quote_cancel':
+                self._cancel_quote()
+                asyncio.create_task(ui.display_ui(self))
+                continue
+            if cmd == 'quote_save':
+                self._save_quote()
+                asyncio.create_task(ui.display_ui(self))
+                continue
+
+            # Enter right after a drag opens the author prompt.
+            if cmd == 'select_menu_item' and getattr(self, 'quote_candidate_text', ''):
+                if await self._handle_start_quote():
+                    continue
 
             if self.show_search:
                 if not self.search_matches:

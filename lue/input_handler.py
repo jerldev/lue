@@ -139,7 +139,9 @@ def _process_mouse_sequence(reader, sequence):
 
                         # Text-selection flow: defer jump/copy until mouse
                         # release so a drag does not trigger a jump.
-                        if getattr(reader, 'note_input_mode', False) or getattr(reader, 'show_search', False):
+                        if (getattr(reader, 'note_input_mode', False)
+                                or getattr(reader, 'quote_input_mode', False)
+                                or getattr(reader, 'show_search', False)):
                             return
                         reader.post_command(('selection_press', (x_pos, y_pos)))
                     elif button == 64:
@@ -175,6 +177,18 @@ def _process_note_input_key(reader, data):
         reader.post_command(('note_char', data))
 
 
+def _process_quote_input_key(reader, data):
+    """Route a keystroke while the quote author input is active."""
+    if data in ('\r', '\n'):
+        reader.post_command('quote_save')
+    elif data == '\x1b':
+        reader.post_command('quote_cancel')
+    elif data in ('\x7f', '\b'):
+        reader.post_command('quote_backspace')
+    elif len(data) == 1 and (data.isprintable() or data == ' '):
+        reader.post_command(('quote_char', data))
+
+
 def _process_search_input_key(reader, data):
     """Route a keystroke while the search query input is active."""
     if data in ('\r', '\n'):
@@ -194,9 +208,19 @@ def _process_normal_key(reader, data):
         _process_note_input_key(reader, data)
         return
 
+    # While typing the author of a quote, every keystroke is text.
+    if getattr(reader, 'quote_input_mode', False):
+        _process_quote_input_key(reader, data)
+        return
+
     # While typing a search query, every keystroke is text, not a shortcut.
     if reader.show_search and reader.search_input_mode:
         _process_search_input_key(reader, data)
+        return
+
+    # Tab cycles the notes modal filter (all / #nota / #citas).
+    if getattr(reader, 'show_notes_menu', False) and data == '\t':
+        reader.post_command('notes_menu_cycle_filter')
         return
 
     nav_shortcuts = KEYBOARD_SHORTCUTS.get("navigation", {})
@@ -269,6 +293,8 @@ def _process_normal_key(reader, data):
         cmd = 'add_bookmark'
     elif _matches_shortcut(data, display_shortcuts.get("toggle_bookmark_menu", "f")):
         cmd = 'toggle_bookmark_menu'
+    elif _matches_shortcut(data, display_shortcuts.get("toggle_notes_menu", "e")):
+        cmd = 'toggle_notes_menu'
 
     if cmd:
         reader.post_command(cmd)

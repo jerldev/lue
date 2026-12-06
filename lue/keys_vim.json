@@ -30,6 +30,7 @@
         "toggle_chapter_index": "c",
         "search": "/",
         "add_note": "N",
+        "toggle_notes_menu": "e",
         "toggle_voice_menu": "o",
         "add_bookmark": "d",
         "toggle_bookmark_menu": "f"

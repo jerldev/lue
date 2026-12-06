@@ -890,6 +890,86 @@ def render_bookmarks_overlay(reader, width, height):
     )
     return panel, min(60, width - 4), panel_height
 
+def render_notes_menu_overlay(reader, width, height):
+    """Render the notes and quotes list modal."""
+    entries = reader._filtered_notes_entries()
+    total = len(entries)
+    labels = {'all': 'Todas', 'nota': '#nota', 'citas': '#citas'}
+    current = labels.get(getattr(reader, 'notes_menu_filter', 'all'), 'Todas')
+    title = f"[bold cyan]Notas y citas · {current}[/bold cyan]"
+    subtitle = f"{total} entradas · Tab filtra · Enter abre HTML · e cierra"
+
+    error = getattr(reader, 'notes_menu_error', '')
+    if error:
+        panel = Panel(
+            Text(error, style="bold red"),
+            title=title,
+            subtitle="e cierra",
+            border_style="cyan",
+            box=box.ROUNDED,
+            width=min(70, width - 4),
+            padding=(1, 2),
+        )
+        return panel, min(70, width - 4), 5
+
+    if not total:
+        if current == '#nota':
+            empty = "Sin notas todavía ( N crea una )"
+        elif current == '#citas':
+            empty = "Sin citas todavía ( seleccioná texto y Enter guarda una )"
+        else:
+            empty = "Sin notas ni citas todavía ( N crea una, o seleccioná texto y Enter )"
+        panel = Panel(
+            Text(empty, style="cyan"),
+            title=title,
+            subtitle="Tab filtra · e cierra",
+            border_style="cyan",
+            box=box.ROUNDED,
+            width=min(80, width - 4),
+            padding=(1, 2),
+        )
+        return panel, min(80, width - 4), 5
+
+    sel = min(reader.notes_menu_selection_idx, total - 1)
+    scroll_offset = reader.notes_menu_scroll_offset
+    panel_height = min(total + 4, height - 4)
+    max_visible = max(1, panel_height - 4)
+
+    table = Table(box=None, show_header=False, padding=0, expand=True)
+    table.add_column("Selection", width=2)
+    table.add_column("Tag", width=7)
+    table.add_column("Entry", ratio=1, no_wrap=True, overflow="ellipsis")
+
+    for i in range(scroll_offset, min(scroll_offset + max_visible, total)):
+        entry = entries[i]
+        is_selected = i == sel
+        style = "reverse bold cyan" if is_selected else COLORS.TEXT_NORMAL
+        prefix = ">" if is_selected else " "
+        tag = "#citas" if entry.get('type') == 'cita' else "#nota"
+        tag_style = "magenta" if tag == "#citas" else "green"
+        snippet = ' '.join(str(entry.get('text', '')).split())
+        if tag == "#citas" and entry.get('author'):
+            snippet += f" — {entry.get('author')}"
+        table.add_row(
+            prefix,
+            Text(tag, style=tag_style),
+            Text(snippet, overflow="ellipsis", no_wrap=True),
+            style=style,
+        )
+
+    panel = Panel(
+        table,
+        title=title,
+        subtitle=subtitle,
+        border_style="cyan",
+        box=box.ROUNDED,
+        width=min(80, width - 4),
+        height=panel_height,
+        padding=(1, 1),
+    )
+    return panel, min(80, width - 4), panel_height
+
+
 def render_voice_menu_overlay(reader, width, height):
     """Render the voice picker overlay: language list or voice list."""
     if reader.voice_menu_loading:
@@ -1050,6 +1130,34 @@ def render_note_input_overlay(reader, width, height):
     )
     return panel, min(70, width - 4), 5
 
+def render_quote_input_overlay(reader, width, height):
+    """Render the quote author input box."""
+    preview = ' '.join(str(getattr(reader, 'quote_pending_text', '')).split())
+    if len(preview) > 58:
+        preview = preview[:55] + '...'
+    quote_line = Text("Cita: ", style="bold magenta")
+    quote_line.append(f"«{preview}»", style="italic")
+    author_line = Text("Autor: ", style="bold cyan")
+    author_line.append(reader.quote_author_buffer)
+    author_line.append("█", style="blink")
+    error_row = Text("")
+    if getattr(reader, "quote_error", ""):
+        error_row = Text(reader.quote_error, style="bold red")
+    hint = Text("Enter: guardar · vacío cancela · Esc: cancelar", style="dim")
+    inner = Group(quote_line, author_line, error_row, hint)
+
+    panel = Panel(
+        inner,
+        title="[bold magenta]Nueva cita #citas[/bold magenta]",
+        border_style="magenta",
+        box=box.ROUNDED,
+        width=min(78, width - 4),
+        height=6,
+        padding=(1, 1),
+    )
+    return panel, min(78, width - 4), 6
+
+
 async def display_ui(reader):
     """Display the UI."""
     if reader.render_lock.locked():
@@ -1079,6 +1187,12 @@ async def display_ui(reader):
                 reader.search_input_mode,
                 # Add note input state to trigger updates
                 reader.note_input_mode, len(reader.note_buffer),
+                # Quote author input and notes modal state
+                reader.quote_input_mode, len(reader.quote_author_buffer),
+                reader.quote_error, reader.quote_candidate_text,
+                reader.show_notes_menu, reader.notes_menu_filter,
+                reader.notes_menu_selection_idx, len(reader.notes_menu_entries),
+                reader.notes_menu_error,
                 # Voice picker state
                 reader.show_voice_menu, reader.voice_menu_level,
                 reader.voice_menu_selection_idx, len(reader.voice_menu_voices),
@@ -1367,11 +1481,59 @@ async def display_ui(reader):
 
                 full_output += overlay
 
-            # Transient status message on the bottom row (copy feedback, etc.)
+            # Overlay quote author input if needed
+            if reader.quote_input_mode:
+                quote_panel, q_panel_width, q_panel_height = render_quote_input_overlay(reader, width, height)
+                with temp_console.capture() as capture:
+                    temp_console.print(quote_panel, end='', overflow='crop')
+                quote_output = capture.get()
+
+                quote_lines = quote_output.split('\n')
+
+                q_start_y = (height - q_panel_height) // 2
+                q_start_x = (width - q_panel_width) // 2
+
+                overlay = ""
+                for i, line in enumerate(quote_lines):
+                    if i >= q_panel_height: break
+                    overlay += f"\033[{q_start_y + i + 1};{q_start_x + 1}H{line}"
+
+                full_output += overlay
+
+            # Overlay notes and quotes modal if needed
+            if reader.show_notes_menu:
+                notes_panel, x_panel_width, x_panel_height = render_notes_menu_overlay(reader, width, height)
+                with temp_console.capture() as capture:
+                    temp_console.print(notes_panel, end='', overflow='crop')
+                notes_output = capture.get()
+
+                notes_lines = notes_output.split('\n')
+
+                x_start_y = (height - x_panel_height) // 2
+                x_start_x = (width - x_panel_width) // 2
+
+                overlay = ""
+                for i, line in enumerate(notes_lines):
+                    if i >= x_panel_height: break
+                    overlay += f"\033[{x_start_y + i + 1};{x_start_x + 1}H{line}"
+
+                full_output += overlay
+
+            # Transient status message (copy feedback) or the quote hint.
+            status_text = ""
             if reader.status_message and time.monotonic() < reader.status_message_until:
-                status_col = max(1, (width - len(reader.status_message)) // 2 + 1)
-                style_code = "1;32" if reader.status_message.startswith("✓") else "1;31"
-                full_output += f"\033[{height};{status_col}H\033[{style_code}m{reader.status_message}\033[0m"
+                status_text = reader.status_message
+            elif getattr(reader, 'quote_candidate_text', ''):
+                status_text = "Enter: guardar como cita · clic: descartar"
+            if status_text:
+                status_col = max(1, (width - len(status_text)) // 2 + 1)
+                if status_text.startswith("✓"):
+                    style_code = "1;32"
+                elif status_text.startswith("✗"):
+                    style_code = "1;31"
+                else:
+                    style_code = "1;36"
+                full_output += f"\033[{height};{status_col}H\033[{style_code}m{status_text}\033[0m"
 
             sys.stdout.write(full_output)
             sys.stdout.flush()
