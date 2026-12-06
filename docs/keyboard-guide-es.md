@@ -37,7 +37,8 @@ Si usás el perfil **vim** (`keys_vim.json`), las diferencias están al final.
 |-------|--------|
 | `c` | Índice de capítulos (flechas o `j`/`k` para moverse, `Enter` salta) |
 | `/` | Buscar texto (solo con la voz pausada; `Enter` busca, navega resultados, `Esc`/`/` cierra) |
-| `N` | Escribir una nota (se guarda en `~/Documentos/<libro>.md`; `Enter` guarda, `Esc` cancela) |
+| `N` | Escribir una nota (se guarda en `~/Documentos/LUE/<libro>.html`; `Enter` guarda, `Esc` cancela) |
+| `e` | **Notas y citas**: ventana con todas las del libro; `Tab` filtra (Todas / `#nota` / `#citas`), `Enter` abre el HTML en el navegador, `e` cierra |
 | `o` | Voces: elegir idioma y voz (Enter aplica y sigue leyendo con la nueva voz) |
 | `d` | **Dejar una marca** en la posición actual (punto de salvado, con confirmación en pantalla) |
 | `f` | **Marcas guardadas**: ventana con todos los puntos; `Enter` salta a la marca, `x` elimina |
@@ -56,21 +57,46 @@ Si usás el perfil **vim** (`keys_vim.json`), las diferencias están al final.
   marca seleccionada, `f` cierra sin saltar.
 - Se guardan en `~/Documentos/LUE/<libro>.bookmarks.json` (una por libro).
   La carpeta `LUE` se crea sola la primera vez.
-- Las marcas conviven con las notas (`N`, en `~/Documentos/<libro>.md`) y el
-  progreso de lectura (que se guarda solo, igual que siempre).
+- Las marcas conviven con las notas y citas (`N` y `e`, en
+  `~/Documentos/LUE/<libro>.html`) y el progreso de lectura (que se guarda
+  solo, igual que siempre).
 
 ## Mouse
 
 | Acción | Resultado |
 |--------|-----------|
 | Click en una frase | Salta la lectura a esa frase (corta el audio actual) |
-| Arrastrar sobre el texto | Selecciona y al soltar **copia al portapapeles** ("✓ Copiado") |
+| Arrastrar sobre el texto | Selecciona y al soltar **copia al portapapeles** ("✓ Copiado"). Después, `Enter` abre el autor para guardarla como cita |
 | Click en la barra de progreso | Salta a esa parte del libro |
 | Rueda | Scroll |
 
 La copia funciona con las herramientas nativas (`wl-copy`, `xclip`, `xsel`,
 `pbcopy`, `clip.exe`) y, si no hay ninguna, con la secuencia OSC 52
 (terminales, tmux y multiplexores que la reenvíen).
+
+## Notas y citas (HTML por libro)
+
+Cada libro tiene **un único archivo HTML** en `~/Documentos/LUE/` con el
+nombre del libro (`El quijote.pdf` → `El quijote.html`). Ahí conviven las
+notas (`#nota`) y las citas (`#citas`), con tema Tokyo Night y botón de
+copiar en cada tarjeta.
+
+- **`N`** abre el cuadro de nota; `Enter` guarda (vacío descarta) y `Esc`
+  cancela. La nota queda con su posición de lectura y fecha.
+- **Seleccioná texto y soltá**: se copia y aparece `Enter: guardar cita`.
+  `Enter` pide el **autor a mano** (puede no estar en los metadatos); otro
+  `Enter` guarda la cita en el mismo HTML, y con el autor vacío se cancela.
+- **`e`** abre la ventana de notas y citas: `Tab` cambia el filtro,
+  flechas o `j`/`k` recorren la lista, `Enter` abre el HTML en tu navegador
+  por defecto y `e` cierra.
+- Al abrir el HTML en el navegador podés **agregar, editar y eliminar**
+  notas y citas desde su interfaz. En Chrome/Brave/Edge, la primera vez
+  vinculás el archivo ("Vincular archivo") para que los cambios se
+guarden directo en él; en otros navegadores se descarga el HTML
+  actualizado y hay que reemplazar el original. El archivo es autónomo:
+  funciona sin conexión.
+- El flujo de cita usa solo la selección y el teclado de Lue, así que se
+  comporta igual dentro y fuera de herdr.
 
 ## Diferencias del perfil vim (`keys_vim.json`)
 
@@ -83,5 +109,5 @@ La copia funciona con las herramientas nativas (`wl-copy`, `xclip`, `xsel`,
 | Primer párrafo visible | `t` | `H` |
 | Comienzo / final del libro | `y` / `b` | `g` / `G` |
 
-El resto de las teclas (`p`, `c`, `/`, `N`, `o`, `d`, `f`, `a`, `v`, `r`,
+El resto de las teclas (`p`, `c`, `/`, `N`, `e`, `o`, `d`, `f`, `a`, `v`, `r`,
 `q`, `Enter`) coincide con el perfil por defecto.
