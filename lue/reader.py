@@ -1240,7 +1240,9 @@ class Lue:
         """Keep the selected entry visible inside the notes modal."""
         total = len(self._filtered_notes_entries())
         _, height = ui.get_terminal_size()
-        max_visible = max(1, min(15, height - 6))
+        # The overlay renders rows inside a panel of at most height-4 with
+        # one padding row on each side, so only height-8 rows are visible.
+        max_visible = max(1, min(15, height - 8))
         offset = self.notes_menu_scroll_offset
         if offset > total - max_visible:
             offset = max(0, total - max_visible)

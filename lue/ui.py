@@ -1143,7 +1143,7 @@ def render_quote_input_overlay(reader, width, height):
     error_row = Text("")
     if getattr(reader, "quote_error", ""):
         error_row = Text(reader.quote_error, style="bold red")
-    hint = Text("Enter: guardar · vacío cancela · Esc: cancelar", style="dim")
+    hint = Text("Enter: guardar · vacío cancela", style="dim")
     inner = Group(quote_line, author_line, error_row, hint)
 
     panel = Panel(

@@ -24,6 +24,10 @@ class TestNotesPath:
         assert ":" not in path.name
         assert path.suffix == ".html"
 
+    def test_book_file_name_maps_to_the_same_stem(self, tmp_path):
+        assert notes.get_notes_path("El quijote.pdf", documents_dir=tmp_path).name == "El quijote.html"
+        assert notes.get_notes_path("El quijote.EPUB", documents_dir=tmp_path).name == "El quijote.html"
+
     def test_notes_path_keeps_readable_spacing(self, tmp_path):
         path = notes.get_notes_path("Mi  Libro", documents_dir=tmp_path)
         assert path.name == "Mi Libro.html"

@@ -73,9 +73,20 @@ def get_lue_dir(documents_dir=None) -> Path:
     return folder
 
 
+DOCUMENT_EXTENSIONS = (".pdf", ".epub", ".txt", ".docx", ".rtf", ".md")
+
+
 def get_notes_path(book_title: str, documents_dir=None) -> Path:
-    """Build the standalone HTML notes file path for a book title."""
-    return get_lue_dir(documents_dir) / f"{sanitize_book_title(book_title)}.html"
+    """Build the standalone HTML notes file path for a book title.
+
+    A book file name maps to the same stem: `El quijote.pdf` ->
+    `El quijote.html`. Lue normally passes the stem already.
+    """
+    name = book_title
+    stem, extension = os.path.splitext(book_title)
+    if extension.lower() in DOCUMENT_EXTENSIONS:
+        name = stem
+    return get_lue_dir(documents_dir) / f"{sanitize_book_title(name)}.html"
 
 
 def format_note_timestamp(now: datetime = None, time_format: str = None) -> str:
@@ -96,8 +107,10 @@ def _read_data(path: Path):
         return None
     try:
         raw = path.read_text(encoding="utf-8")
-    except OSError:
-        raise
+    except UnicodeDecodeError as exc:
+        raise NotesFileError(
+            f"El archivo de notas no se puede leer: {path}"
+        ) from exc
     try:
         return notes_html.extract_data(raw)
     except ValueError as exc:
