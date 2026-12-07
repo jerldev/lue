@@ -177,6 +177,6 @@ def test_quote_input_is_identical_inside_and_outside_herdr(monkeypatch):
     outside = _quote_commands(monkeypatch, False)
     inside = _quote_commands(monkeypatch, True)
     expected = [("quote_char", c) for c in ("H", "e", "g", "e", "l", " ", "ñ", "😀")]
-    expected += ["quote_backspace", "quote_save", "quote_cancel"]
+    expected += ["quote_backspace", "quote_save", "escape"]
     assert outside == expected
     assert inside == expected

@@ -170,8 +170,17 @@ class TestShortcuts:
     def test_both_keymaps_register_note_and_notes_menu_keys(self):
         for name in ("keys_default.json", "keys_vim.json"):
             display = self._shortcuts(name)["display_controls"]
-            assert display["add_note"] == "N"
+            assert display["add_note"] == ["N", "n"]
             assert display["toggle_notes_menu"] == "e"
+
+    def test_lowercase_n_also_opens_the_note_modal(self):
+        for name in ("keys_default.json", "keys_vim.json"):
+            display = self._shortcuts(name)["display_controls"]
+            assert "n" in display["add_note"]
+
+    def test_default_scroll_down_stays_free_of_n(self):
+        # `n` now opens the note modal, so scrolling moved to Ctrl+N.
+        assert self._shortcuts("keys_default.json")["navigation"]["scroll_down"] == "\u000e"
 
     def test_e_is_free_in_both_keymaps(self):
         for name in ("keys_default.json", "keys_vim.json"):

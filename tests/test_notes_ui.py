@@ -34,6 +34,11 @@ def make_reader(**overrides):
     reader.quote_pending_position = ""
     reader.quote_candidate_text = ""
     reader.quote_candidate_position = ""
+    reader.selection_action_active = False
+    reader.selection_press_screen = None
+    reader.selection_active = False
+    reader.selection_start = None
+    reader.selection_end = None
     reader.show_notes_menu = False
     reader.notes_menu_entries = []
     reader.notes_menu_filter = "all"
@@ -138,19 +143,59 @@ class TestNoteSaving:
 
 
 class TestSelectionToQuote:
-    def test_successful_copy_offers_the_quote_and_keeps_the_text(self, no_render, monkeypatch):
-        reader = make_reader(render_lock=None)
+    def test_release_offers_actions_without_copying(self, no_render, monkeypatch):
+        reader = make_reader()
         reader.selection_press_screen = (10, 5)
         reader.selection_active = True
         reader.selection_start = (0, 0)
         reader.selection_end = (0, 6)
+        copied = []
         monkeypatch.setattr(Lue, "_get_selected_text", lambda self: "texto elegido")
-        monkeypatch.setattr(Lue, "_copy_to_clipboard", lambda self, text: True)
-        monkeypatch.setattr(Lue, "_clear_status_after", lambda self, seconds: asyncio.sleep(0))
+        monkeypatch.setattr(Lue, "_copy_to_clipboard", lambda self, text: copied.append(text) or True)
         asyncio.run(Lue._handle_selection_release(reader, (12, 6)))
+        assert copied == []
+        assert reader.selection_active is True
+        assert reader.selection_action_active is True
         assert reader.quote_candidate_text == "texto elegido"
         assert reader.quote_candidate_position == "cap 3, párrafo 5"
-        assert "Enter" in reader.status_message and "cita" in reader.status_message
+
+    def test_copy_action_copies_the_kept_selection(self, no_render, monkeypatch):
+        reader = make_reader(
+            selection_action_active=True,
+            quote_candidate_text="texto elegido",
+            quote_candidate_position="cap 3, párrafo 5",
+        )
+        copied = []
+        monkeypatch.setattr(Lue, "_copy_to_clipboard", lambda self, text: copied.append(text) or True)
+
+        async def scenario():
+            assert reader._handle_selection_copy_action() is True
+            await asyncio.sleep(0)
+
+        asyncio.run(scenario())
+        assert copied == ["texto elegido"]
+        assert reader.selection_action_active is False
+        assert reader.quote_candidate_text == ""
+        assert "Copiado" in reader.status_message
+
+    def test_escape_cancels_the_selection_action(self, no_render):
+        reader = make_reader(
+            selection_action_active=True,
+            quote_candidate_text="texto elegido",
+            quote_candidate_position="cap 3, párrafo 5",
+            selection_active=True,
+            selection_start=(0, 0),
+            selection_end=(0, 6),
+        )
+
+        async def scenario():
+            assert reader._handle_escape() is True
+            await asyncio.sleep(0)
+
+        asyncio.run(scenario())
+        assert reader.selection_action_active is False
+        assert reader.selection_active is False
+        assert reader.quote_candidate_text == ""
 
     def test_enter_opens_the_author_prompt(self, no_render):
         reader = make_reader(quote_candidate_text="La libertad…", quote_candidate_position="cap 2, párrafo 7")
@@ -268,10 +313,20 @@ class TestNotesModal:
         asyncio.run(Lue._handle_notes_menu_command(reader, "select_menu_item"))
         assert any("Todavía no hay" in status for status in reader.statuses)
 
-    def test_toggle_key_closes_the_modal(self, no_render, entries):
+    def test_opener_key_no_longer_closes_the_modal(self, no_render, entries):
         reader = make_reader(show_notes_menu=True, notes_menu_entries=entries)
         consumed = asyncio.run(Lue._handle_notes_menu_command(reader, "toggle_notes_menu"))
-        assert consumed is True
+        assert consumed is False
+        assert reader.show_notes_menu is True
+
+    def test_escape_closes_the_modal(self, no_render, entries):
+        reader = make_reader(show_notes_menu=True, notes_menu_entries=entries)
+
+        async def scenario():
+            assert reader._handle_escape() is True
+            await asyncio.sleep(0)
+
+        asyncio.run(scenario())
         assert reader.show_notes_menu is False
 
 
@@ -283,8 +338,30 @@ class TestInputRouting:
         input_handler._process_normal_key(reader, "\x1b")
         input_handler._process_normal_key(reader, "\x7f")
         assert reader.commands == [
-            ("quote_char", "H"), "quote_save", "quote_cancel", "quote_backspace",
+            ("quote_char", "H"), "quote_save", "escape", "quote_backspace",
         ]
+
+    def test_n_and_shift_n_open_the_note_modal(self):
+        for key in ("N", "n"):
+            reader = InputStub()
+            input_handler._process_normal_key(reader, key)
+            assert reader.commands == ["add_note"]
+
+    def test_ctrl_n_still_scrolls_down(self):
+        reader = InputStub()
+        input_handler._process_normal_key(reader, "\u000e")
+        assert reader.commands == ["scroll_down"]
+
+    def test_n_inside_the_note_is_text(self):
+        reader = InputStub(note_input_mode=True)
+        input_handler._process_normal_key(reader, "N")
+        input_handler._process_normal_key(reader, "n")
+        assert reader.commands == [("note_char", "N"), ("note_char", "n")]
+
+    def test_escape_inside_the_note_posts_the_global_escape(self):
+        reader = InputStub(note_input_mode=True)
+        input_handler._process_normal_key(reader, "\x1b")
+        assert reader.commands == ["escape"]
 
     def test_tab_cycles_the_notes_filter(self):
         reader = InputStub(show_notes_menu=True)
@@ -367,4 +444,4 @@ class TestOverlayRendering:
         console.print(panel)
         text = console.export_text()
         assert "Sin notas" in text
-        assert "e cierra" in text
+        assert "Esc cierra" in text

@@ -1,9 +1,10 @@
 """Mouse drag selection and clipboard copy tests.
 
-The mouse parser must defer the legacy click-jump until release, drive a
-drag selection with motion events, and auto-copy on release. The copy
-chain tries native clipboard tools first (verifiable) and falls back to
-OSC 52, which terminals and multiplexers that forward it can honor.
+The mouse parser must defer the legacy click-jump until release and drive a
+drag selection with motion events. Releasing a drag keeps the highlight and
+offers explicit actions: `c` copies, `Enter` saves it as a quote and `Esc`
+cancels. The copy chain tries native clipboard tools first (verifiable) and
+falls back to OSC 52, which terminals and multiplexers that forward it honor.
 """
 
 import asyncio
@@ -105,7 +106,7 @@ class TestSelectionReleaseHandler:
         assert killed == [reader]
         assert reader.selection_press_screen is None
 
-    def test_drag_release_copies_and_clears_selection(self, monkeypatch):
+    def test_drag_release_keeps_selection_and_offers_actions(self, monkeypatch):
         reader = make_reader()
         reader.selection_press_screen = (10, 5)
         reader.selection_active = True
@@ -115,19 +116,54 @@ class TestSelectionReleaseHandler:
         monkeypatch.setattr(Lue, "_get_selected_text", lambda self: "texto elegido")
         monkeypatch.setattr(Lue, "_copy_to_clipboard", lambda self, text: copied.append(text) or True)
         asyncio.run(Lue._handle_selection_release(reader, (12, 6)))
+        assert copied == []
+        assert reader.selection_active is True
+        assert reader.selection_action_active is True
+        assert reader.quote_candidate_text == "texto elegido"
+        assert reader.quote_candidate_position
+
+    def test_copy_action_copies_and_clears_the_selection(self, monkeypatch):
+        reader = make_reader()
+        reader.selection_active = True
+        reader.selection_action_active = True
+        reader.quote_candidate_text = "texto elegido"
+        copied = []
+        monkeypatch.setattr(Lue, "_copy_to_clipboard", lambda self, text: copied.append(text) or True)
+
+        async def fake_display(_reader):
+            return None
+
+        monkeypatch.setattr(reader_module.ui, "display_ui", fake_display)
+
+        async def scenario():
+            assert reader._handle_selection_copy_action() is True
+            await asyncio.sleep(0)
+
+        asyncio.run(scenario())
         assert copied == ["texto elegido"]
         assert reader.selection_active is False
+        assert reader.selection_action_active is False
         assert "Copiado" in reader.status_message
 
     def test_failed_copy_keeps_selection_for_retry(self, monkeypatch):
         reader = make_reader()
         reader.selection_active = True
-        reader.selection_start = (0, 0)
-        reader.selection_end = (1, 5)
-        monkeypatch.setattr(Lue, "_get_selected_text", lambda self: "texto")
+        reader.selection_action_active = True
+        reader.quote_candidate_text = "texto"
         monkeypatch.setattr(Lue, "_copy_to_clipboard", lambda self, text: False)
-        asyncio.run(Lue._handle_selection_release(reader, (12, 6)))
+
+        async def fake_display(_reader):
+            return None
+
+        monkeypatch.setattr(reader_module.ui, "display_ui", fake_display)
+
+        async def scenario():
+            assert reader._handle_selection_copy_action() is False
+            await asyncio.sleep(0)
+
+        asyncio.run(scenario())
         assert reader.selection_active is True
+        assert reader.selection_action_active is True
         assert "No se pudo" in reader.status_message
 
 

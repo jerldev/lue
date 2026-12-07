@@ -205,12 +205,14 @@ class TestBookmarkMenu:
 
         asyncio.run(scenario())
 
-    def test_close_command(self, docs, display_calls):
+    def test_opener_key_does_not_close_and_escape_does(self, docs, display_calls):
         reader = make_reader(docs.parent)
         reader.show_bookmark_menu = True
 
         async def scenario():
-            assert await reader._handle_bookmark_menu_command("toggle_bookmark_menu") is True
+            assert await reader._handle_bookmark_menu_command("toggle_bookmark_menu") is False
+            assert reader.show_bookmark_menu is True
+            assert reader._handle_escape() is True
             assert reader.show_bookmark_menu is False
 
         asyncio.run(scenario())

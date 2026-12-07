@@ -222,12 +222,14 @@ class TestVoiceMenu:
 
         asyncio.run(scenario())
 
-    def test_close_command(self, display_calls):
+    def test_opener_key_does_not_close_and_escape_does(self, display_calls):
         reader = make_reader()
         reader.show_voice_menu = True
 
         async def scenario():
-            assert await reader._handle_voice_menu_command("toggle_voice_menu") is True
+            assert await reader._handle_voice_menu_command("toggle_voice_menu") is False
+            assert reader.show_voice_menu is True
+            assert reader._handle_escape() is True
             assert reader.show_voice_menu is False
 
         asyncio.run(scenario())

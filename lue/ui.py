@@ -513,7 +513,7 @@ def get_compact_subtitle(reader, width):
     prev_sent_key = format_key_for_display(nav_shortcuts.get("prev_sentence", "j"))
     next_sent_key = format_key_for_display(nav_shortcuts.get("next_sentence", "k"))
     scroll_up_key = format_key_for_display(nav_shortcuts.get("scroll_up", "u"))
-    scroll_down_key = format_key_for_display(nav_shortcuts.get("scroll_down", "n"))
+    scroll_down_key = format_key_for_display(nav_shortcuts.get("scroll_down", "\u000e"))
     page_up_key = format_key_for_display(nav_shortcuts.get("scroll_page_up", "i"))
     page_down_key = format_key_for_display(nav_shortcuts.get("scroll_page_down", "m"))
     quit_key = format_key_for_display(app_shortcuts.get("quit", "q"))
@@ -881,7 +881,7 @@ def render_bookmarks_overlay(reader, width, height):
     panel = Panel(
         table,
         title="[bold cyan]Marcas[/bold cyan]",
-        subtitle=f"{total} marcas · Enter salta · x elimina · f cierra",
+        subtitle=f"{total} marcas · Enter salta · x elimina · Esc cierra",
         border_style="cyan",
         box=box.ROUNDED,
         width=min(60, width - 4),
@@ -897,14 +897,14 @@ def render_notes_menu_overlay(reader, width, height):
     labels = {'all': 'Todas', 'nota': '#nota', 'citas': '#citas'}
     current = labels.get(getattr(reader, 'notes_menu_filter', 'all'), 'Todas')
     title = f"[bold cyan]Notas y citas · {current}[/bold cyan]"
-    subtitle = f"{total} entradas · Tab filtra · Enter abre HTML · e cierra"
+    subtitle = f"{total} entradas · Tab filtra · Enter abre HTML · Esc cierra"
 
     error = getattr(reader, 'notes_menu_error', '')
     if error:
         panel = Panel(
             Text(error, style="bold red"),
             title=title,
-            subtitle="e cierra",
+            subtitle="Esc cierra",
             border_style="cyan",
             box=box.ROUNDED,
             width=min(70, width - 4),
@@ -914,15 +914,15 @@ def render_notes_menu_overlay(reader, width, height):
 
     if not total:
         if current == '#nota':
-            empty = "Sin notas todavía ( N crea una )"
+            empty = "Sin notas todavía ( N o n crea una )"
         elif current == '#citas':
             empty = "Sin citas todavía ( seleccioná texto y Enter guarda una )"
         else:
-            empty = "Sin notas ni citas todavía ( N crea una, o seleccioná texto y Enter )"
+            empty = "Sin notas ni citas todavía ( N o n crea una, o seleccioná texto y Enter )"
         panel = Panel(
             Text(empty, style="cyan"),
             title=title,
-            subtitle="Tab filtra · e cierra",
+            subtitle="Tab filtra · Esc cierra",
             border_style="cyan",
             box=box.ROUNDED,
             width=min(80, width - 4),
@@ -1003,7 +1003,7 @@ def render_voice_menu_overlay(reader, width, height):
     max_visible = max(1, panel_height - 4)
 
     current_voice = getattr(getattr(reader, 'tts_model', None), 'voice', None)
-    subtitle = f"actual: {current_voice}" if current_voice else "↑/↓ · Enter · o cierra"
+    subtitle = f"actual: {current_voice} · Esc cierra" if current_voice else "↑/↓ · Enter · Esc cierra"
 
     table = Table(box=None, show_header=False, padding=0, expand=True)
     table.add_column("Selection", width=2)
@@ -1112,7 +1112,7 @@ def render_note_input_overlay(reader, width, height):
     query_line.append("Nota: ", style="bold cyan")
     query_line.append(reader.note_buffer)
     query_line.append("█", style="blink")
-    hint = Text("Enter: guardar · vacío descarta", style="dim")
+    hint = Text("Enter: guardar · Esc: cancelar · vacío descarta", style="dim")
     # Error line replaces the blank row so the panel keeps its height.
     blank_row = Text("")
     if getattr(reader, "note_error", ""):
@@ -1143,7 +1143,7 @@ def render_quote_input_overlay(reader, width, height):
     error_row = Text("")
     if getattr(reader, "quote_error", ""):
         error_row = Text(reader.quote_error, style="bold red")
-    hint = Text("Enter: guardar · vacío cancela", style="dim")
+    hint = Text("Enter: guardar · Esc: cancelar · vacío cancela", style="dim")
     inner = Group(quote_line, author_line, error_row, hint)
 
     panel = Panel(
@@ -1523,8 +1523,8 @@ async def display_ui(reader):
             status_text = ""
             if reader.status_message and time.monotonic() < reader.status_message_until:
                 status_text = reader.status_message
-            elif getattr(reader, 'quote_candidate_text', ''):
-                status_text = "Enter: guardar como cita · clic: descartar"
+            elif getattr(reader, 'selection_action_active', False):
+                status_text = "c: copiar · Enter: guardar cita · Esc: cancelar"
             if status_text:
                 status_col = max(1, (width - len(status_text)) // 2 + 1)
                 if status_text.startswith("✓"):

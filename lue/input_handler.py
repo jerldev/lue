@@ -17,7 +17,7 @@ DEFAULT_KEYBOARD_SHORTCUTS = {
         "scroll_page_up": "i",
         "scroll_page_down": "m",
         "scroll_up": "u",
-        "scroll_down": "n",
+        "scroll_down": "\u000e",
         "move_to_top_visible": "t",
         "next_chapter": "x",
         "prev_chapter": "z",
@@ -34,7 +34,13 @@ DEFAULT_KEYBOARD_SHORTCUTS = {
     "display_controls": {
         "toggle_auto_scroll": "a",
         "cycle_ui_complexity": "v",
-        "toggle_chapter_index": "c"
+        "toggle_chapter_index": "c",
+        "search": "/",
+        "add_note": ["N", "n"],
+        "toggle_notes_menu": "e",
+        "toggle_voice_menu": "o",
+        "add_bookmark": "d",
+        "toggle_bookmark_menu": "f"
     },
     "application": {
         "quit": "q",
@@ -169,8 +175,6 @@ def _process_note_input_key(reader, data):
     """Route a keystroke while the note input is active."""
     if data in ('\r', '\n'):
         reader.post_command('note_save')
-    elif data == '\x1b':
-        reader.post_command('note_cancel')
     elif data in ('\x7f', '\b'):
         reader.post_command('note_backspace')
     elif len(data) == 1 and (data.isprintable() or data == ' '):
@@ -181,8 +185,6 @@ def _process_quote_input_key(reader, data):
     """Route a keystroke while the quote author input is active."""
     if data in ('\r', '\n'):
         reader.post_command('quote_save')
-    elif data == '\x1b':
-        reader.post_command('quote_cancel')
     elif data in ('\x7f', '\b'):
         reader.post_command('quote_backspace')
     elif len(data) == 1 and (data.isprintable() or data == ' '):
@@ -193,16 +195,51 @@ def _process_search_input_key(reader, data):
     """Route a keystroke while the search query input is active."""
     if data in ('\r', '\n'):
         reader.post_command('search_submit')
-    elif data == '\x1b':
-        reader.post_command('search_cancel')
     elif data in ('\x7f', '\b'):
         reader.post_command('search_backspace')
     elif len(data) == 1 and (data.isprintable() or data == ' '):
         reader.post_command(('search_char', data))
 
 
+def _flush_lone_escape(reader):
+    """Dispatch an ESC that arrived alone after the sequence timeout."""
+    reader.escape_flush_timer = None
+    if getattr(reader, 'mouse_sequence_buffer', '') != '\x1b':
+        return
+    reader.mouse_sequence_buffer = ''
+    reader.esc_start_time = None
+    _process_normal_key(reader, '\x1b')
+
+
+_OVERLAY_FLAGS = (
+    'note_input_mode', 'quote_input_mode', 'show_search',
+    'show_chapter_index', 'show_voice_menu', 'show_bookmark_menu',
+    'show_notes_menu', 'show_recent_menu',
+)
+
+
+def _overlay_active(reader):
+    """True when a modal or text input owns the keyboard."""
+    return any(getattr(reader, flag, False) for flag in _OVERLAY_FLAGS)
+
+
+def _schedule_escape_flush(reader):
+    """Schedule one dispatch for a buffered lone ESC on the event loop."""
+    timer = getattr(reader, 'escape_flush_timer', None)
+    if timer is not None and not timer.cancelled():
+        return
+    loop = getattr(reader, 'loop', None)
+    if loop is None or not loop.is_running():
+        return
+    reader.escape_flush_timer = loop.call_later(0.05, _flush_lone_escape, reader)
+
+
 def _process_normal_key(reader, data):
     """Process a standard non-escape key press."""
+    if data == '\x1b':
+        reader.post_command('escape')
+        return
+
     # While typing a note, every keystroke is text, not a shortcut.
     if reader.note_input_mode:
         _process_note_input_key(reader, data)
@@ -233,6 +270,12 @@ def _process_normal_key(reader, data):
         reader.command_received_event.set()
         return
 
+    # A finished drag selection offers copy (`c`) before other c shortcuts.
+    if (getattr(reader, 'selection_action_active', False) and data == 'c'
+            and not _overlay_active(reader)):
+        reader.post_command('selection_copy')
+        return
+
     cmd = None
     if _matches_shortcut(data, app_shortcuts.get("toggle_recent_menu", "r")):
         cmd = 'toggle_recent_menu'
@@ -241,6 +284,8 @@ def _process_normal_key(reader, data):
         cmd = 'delete_bookmark'
     elif _matches_shortcut(data, app_shortcuts.get("select_menu_item", "\n")) or data == '\r':
         cmd = 'select_menu_item'
+    elif _matches_shortcut(data, display_shortcuts.get("add_note", ["N", "n"])):
+        cmd = 'add_note'
     elif _matches_shortcut(data, tts_shortcuts.get("play_pause", "p")):
         cmd = 'pause'
     elif _matches_shortcut(data, nav_shortcuts.get("prev_paragraph", "h")):
@@ -261,7 +306,7 @@ def _process_normal_key(reader, data):
         cmd = 'scroll_page_down'
     elif _matches_shortcut(data, nav_shortcuts.get("scroll_up", "u")):
         cmd = 'scroll_up'
-    elif _matches_shortcut(data, nav_shortcuts.get("scroll_down", "n")):
+    elif _matches_shortcut(data, nav_shortcuts.get("scroll_down", "\u000e")):
         cmd = 'scroll_down'
     elif _matches_shortcut(data, display_shortcuts.get("toggle_auto_scroll", "a")):
         cmd = 'toggle_auto_scroll'
@@ -285,8 +330,6 @@ def _process_normal_key(reader, data):
         cmd = 'toggle_chapter_index'
     elif _matches_shortcut(data, display_shortcuts.get("search", "/")):
         cmd = 'search'
-    elif _matches_shortcut(data, display_shortcuts.get("add_note", "N")):
-        cmd = 'add_note'
     elif _matches_shortcut(data, display_shortcuts.get("toggle_voice_menu", "o")):
         cmd = 'toggle_voice_menu'
     elif _matches_shortcut(data, display_shortcuts.get("add_bookmark", "d")):
@@ -306,6 +349,11 @@ def process_input(reader):
         data_bytes = os.read(sys.stdin.fileno(), 1024)
         if not data_bytes:
             return
+
+        # New bytes arrive: a pending lone-ESC dispatch no longer applies.
+        pending_timer = getattr(reader, 'escape_flush_timer', None)
+        if pending_timer is not None:
+            pending_timer.cancel()
 
         chars = data_bytes.decode('utf-8', errors='ignore')
         now = time.time()
@@ -378,5 +426,8 @@ def process_input(reader):
                 reader.mouse_sequence_buffer = ""
                 reader.esc_start_time = None
             break
+
+        if reader.mouse_sequence_buffer == '\x1b':
+            _schedule_escape_flush(reader)
     except Exception:
         pass

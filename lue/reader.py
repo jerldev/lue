@@ -76,6 +76,7 @@ class Lue:
         self.quote_pending_position = ""
         self.quote_candidate_text = ""
         self.quote_candidate_position = ""
+        self.selection_action_active = False
         self.chapter_index_panel_x = 0
         self.chapter_index_panel_y = 0
         self.chapter_index_panel_width = 0
@@ -241,7 +242,7 @@ class Lue:
         return f"cap {getattr(self, 'chapter_idx', 0) + 1}, párrafo {getattr(self, 'paragraph_idx', 0) + 1}"
 
     async def _handle_start_quote(self):
-        """Open the author prompt for the text copied by the last drag."""
+        """Open the author prompt for the text selected by the last drag."""
         text = getattr(self, 'quote_candidate_text', '').strip()
         if not text:
             return False
@@ -249,6 +250,8 @@ class Lue:
         self.quote_pending_position = getattr(self, 'quote_candidate_position', '')
         self.quote_candidate_text = ""
         self.quote_candidate_position = ""
+        self.selection_action_active = False
+        self._clear_selection()
         self.quote_input_mode = True
         self.quote_author_buffer = ""
         self.quote_error = ""
@@ -772,6 +775,54 @@ class Lue:
         self.selection_start_pos = None
         self.selection_end_pos = None
 
+    def _clear_selection_action(self):
+        """Discard the post-drag action and its remembered quote text."""
+        self.selection_action_active = False
+        self.quote_candidate_text = ""
+        self.quote_candidate_position = ""
+
+    def _handle_escape(self):
+        """Close the active overlay or input; Esc is the only close key.
+
+        Returns True when something was closed, so the run loop can stop
+        dispatching this command.
+        """
+        handled = False
+        if getattr(self, 'note_input_mode', False):
+            self.note_input_mode = False
+            self.note_buffer = ""
+            self.note_error = ""
+            handled = True
+        if getattr(self, 'quote_input_mode', False):
+            self._cancel_quote()
+            handled = True
+        if getattr(self, 'show_search', False):
+            self.show_search = False
+            self.search_input_mode = False
+            handled = True
+        if getattr(self, 'show_chapter_index', False):
+            self.show_chapter_index = False
+            handled = True
+        if getattr(self, 'show_voice_menu', False):
+            self.show_voice_menu = False
+            handled = True
+        if getattr(self, 'show_bookmark_menu', False):
+            self.show_bookmark_menu = False
+            handled = True
+        if getattr(self, 'show_notes_menu', False):
+            self.show_notes_menu = False
+            handled = True
+        if getattr(self, 'show_recent_menu', False):
+            self.show_recent_menu = False
+            handled = True
+        if getattr(self, 'selection_action_active', False):
+            self._clear_selection()
+            self._clear_selection_action()
+            handled = True
+        if handled:
+            asyncio.create_task(ui.display_ui(self))
+        return handled
+
     def _get_selected_text(self):
         """Get the currently selected text as a string."""
         if not self.selection_active or not self.selection_start or not self.selection_end:
@@ -923,9 +974,8 @@ class Lue:
         self.selection_active = False
         self.selection_start = None
         self.selection_end = None
-        # A new click discards a quote offered by a previous drag.
-        self.quote_candidate_text = ""
-        self.quote_candidate_position = ""
+        # A new click discards the previous selection choice.
+        self._clear_selection_action()
 
     async def _handle_selection_move(self, screen_pos):
         """Extend the in-progress selection while dragging."""
@@ -947,7 +997,7 @@ class Lue:
         asyncio.create_task(ui.display_ui(self))
 
     async def _handle_selection_release(self, screen_pos):
-        """Auto-copy on drag release; plain clicks keep the legacy jump."""
+        """Offer copy or quote when a drag ends; plain clicks keep the jump."""
         press_screen = self.selection_press_screen
         self.selection_press_screen = None
         dragged = (
@@ -958,20 +1008,18 @@ class Lue:
         )
         if dragged:
             selected = self._get_selected_text()
-            copied = self._handle_copy_selection()
-            if copied and selected:
-                # Remember the text so Enter can turn it into a quote after
-                # the copy cleared the visual selection.
+            if selected:
+                # Keep the highlight and let the user choose copy or quote.
                 self.quote_candidate_text = selected
                 self.quote_candidate_position = self._current_position_label()
-                self._set_status('✓ Copiado · Enter: guardar cita')
+                self.selection_action_active = True
             else:
-                self.quote_candidate_text = ""
-                self.quote_candidate_position = ""
-                self._set_status('✓ Copiado al portapapeles' if copied else '✗ No se pudo copiar')
+                self._clear_selection()
+                self._clear_selection_action()
             asyncio.create_task(ui.display_ui(self))
             return
         self.selection_active = False
+        self._clear_selection_action()
         if press_screen is None:
             return
         # Legacy click behavior (previously ran on mouse press).
@@ -980,6 +1028,24 @@ class Lue:
         audio.kill_audio_immediately(self)
         self.post_command(('click_jump', press_screen))
         asyncio.create_task(ui.display_ui(self))
+
+    def _handle_selection_copy_action(self):
+        """Copy the finished selection; keep it on failure for a retry."""
+        selected = getattr(self, 'quote_candidate_text', '')
+        if not selected and self.selection_active:
+            selected = self._get_selected_text()
+        if not selected:
+            return False
+        if self._copy_to_clipboard(selected):
+            self._clear_selection()
+            self._clear_selection_action()
+            self._set_status('✓ Copiado al portapapeles')
+            copied = True
+        else:
+            self._set_status('✗ No se pudo copiar')
+            copied = False
+        asyncio.create_task(ui.display_ui(self))
+        return copied
 
     def _update_voice_menu_scroll(self):
         """Keep the voice menu selection visible, mirroring the chapter index."""
@@ -1000,26 +1066,27 @@ class Lue:
         self.voice_menu_scroll_offset = offset
 
     async def _handle_toggle_voice_menu(self):
-        """Open/close the voice picker; pause audio while it is open."""
-        self.show_voice_menu = not self.show_voice_menu
+        """Open the voice picker; Esc closes it and pauses audio meanwhile."""
         if self.show_voice_menu:
-            self.show_recent_menu = False
-            self.show_chapter_index = False
-            self.show_search = False
-            self.voice_menu_level = 'language'
-            self.voice_menu_selection_idx = 0
-            self._update_voice_menu_scroll()
-            self.voice_menu_was_playing = not self.is_paused
-            if not self.is_paused:
-                self.is_paused = True
-                self._save_extended_progress()
-                await audio.stop_and_clear_audio(self)
-            if self.tts_model is None:
-                self.voice_menu_error = 'TTS deshabilitado ( iniciá con --tts edge )'
-            elif not self.voice_menu_languages and not self.voice_menu_loading:
-                self.voice_menu_loading = True
-                self.voice_menu_error = ''
-                asyncio.create_task(self._load_voice_menu_data())
+            return
+        self.show_voice_menu = True
+        self.show_recent_menu = False
+        self.show_chapter_index = False
+        self.show_search = False
+        self.voice_menu_level = 'language'
+        self.voice_menu_selection_idx = 0
+        self._update_voice_menu_scroll()
+        self.voice_menu_was_playing = not self.is_paused
+        if not self.is_paused:
+            self.is_paused = True
+            self._save_extended_progress()
+            await audio.stop_and_clear_audio(self)
+        if self.tts_model is None:
+            self.voice_menu_error = 'TTS deshabilitado ( iniciá con --tts edge )'
+        elif not self.voice_menu_languages and not self.voice_menu_loading:
+            self.voice_menu_loading = True
+            self.voice_menu_error = ''
+            asyncio.create_task(self._load_voice_menu_data())
         asyncio.create_task(ui.display_ui(self))
 
     async def _load_voice_menu_data(self):
@@ -1069,10 +1136,6 @@ class Lue:
                 await self._apply_voice_selection(voice_id)
             asyncio.create_task(ui.display_ui(self))
             return True
-        if cmd == 'toggle_voice_menu':
-            self.show_voice_menu = False
-            asyncio.create_task(ui.display_ui(self))
-            return True
         return False
 
     async def _apply_voice_selection(self, voice_id):
@@ -1109,20 +1172,21 @@ class Lue:
         asyncio.create_task(ui.display_ui(self))
 
     async def _handle_toggle_bookmark_menu(self):
-        """Open/close the bookmark list; pause audio while it is open."""
-        self.show_bookmark_menu = not self.show_bookmark_menu
+        """Open the bookmark list; Esc closes it and pauses audio meanwhile."""
         if self.show_bookmark_menu:
-            self.show_recent_menu = False
-            self.show_chapter_index = False
-            self.show_search = False
-            self.show_voice_menu = False
-            self.bookmark_menu_selection_idx = 0
-            self.bookmark_menu_scroll_offset = 0
-            self.bookmarks = bookmarks.load_bookmarks(self.book_title)
-            if not self.is_paused:
-                self.is_paused = True
-                self._save_extended_progress()
-                await audio.stop_and_clear_audio(self)
+            return
+        self.show_bookmark_menu = True
+        self.show_recent_menu = False
+        self.show_chapter_index = False
+        self.show_search = False
+        self.show_voice_menu = False
+        self.bookmark_menu_selection_idx = 0
+        self.bookmark_menu_scroll_offset = 0
+        self.bookmarks = bookmarks.load_bookmarks(self.book_title)
+        if not self.is_paused:
+            self.is_paused = True
+            self._save_extended_progress()
+            await audio.stop_and_clear_audio(self)
         asyncio.create_task(ui.display_ui(self))
 
     async def _handle_bookmark_menu_command(self, cmd):
@@ -1147,10 +1211,6 @@ class Lue:
                 entry = self.bookmarks[self.bookmark_menu_selection_idx]
                 self.show_bookmark_menu = False
                 await self._jump_to_bookmark(entry)
-            asyncio.create_task(ui.display_ui(self))
-            return True
-        if cmd == 'toggle_bookmark_menu':
-            self.show_bookmark_menu = False
             asyncio.create_task(ui.display_ui(self))
             return True
         return False
@@ -1192,28 +1252,29 @@ class Lue:
         asyncio.create_task(ui.display_ui(self))
 
     async def _handle_toggle_notes_menu(self):
-        """Open/close the notes and quotes list; pause audio while open."""
-        self.show_notes_menu = not self.show_notes_menu
+        """Open the notes and quotes list; Esc closes it and pauses audio meanwhile."""
         if self.show_notes_menu:
-            self.show_recent_menu = False
-            self.show_chapter_index = False
-            self.show_search = False
-            self.show_voice_menu = False
-            self.show_bookmark_menu = False
-            self.notes_menu_selection_idx = 0
-            self.notes_menu_scroll_offset = 0
-            self.notes_menu_filter = 'all'
-            self.notes_menu_error = ''
-            try:
-                self.notes_menu_entries = notes.load_notes(self.book_title)
-            except (notes.NotesFileError, OSError) as e:
-                logging.error("Failed to load notes: %s", e)
-                self.notes_menu_entries = []
-                self.notes_menu_error = 'No se pudo leer el archivo de notas.'
-            if not self.is_paused:
-                self.is_paused = True
-                self._save_extended_progress()
-                await audio.stop_and_clear_audio(self)
+            return
+        self.show_notes_menu = True
+        self.show_recent_menu = False
+        self.show_chapter_index = False
+        self.show_search = False
+        self.show_voice_menu = False
+        self.show_bookmark_menu = False
+        self.notes_menu_selection_idx = 0
+        self.notes_menu_scroll_offset = 0
+        self.notes_menu_filter = 'all'
+        self.notes_menu_error = ''
+        try:
+            self.notes_menu_entries = notes.load_notes(self.book_title)
+        except (notes.NotesFileError, OSError) as e:
+            logging.error("Failed to load notes: %s", e)
+            self.notes_menu_entries = []
+            self.notes_menu_error = 'No se pudo leer el archivo de notas.'
+        if not self.is_paused:
+            self.is_paused = True
+            self._save_extended_progress()
+            await audio.stop_and_clear_audio(self)
         asyncio.create_task(ui.display_ui(self))
 
     def _filtered_notes_entries(self):
@@ -1284,10 +1345,6 @@ class Lue:
             return True
         if cmd == 'select_menu_item':
             await self._open_notes_browser()
-            return True
-        if cmd == 'toggle_notes_menu':
-            self.show_notes_menu = False
-            asyncio.create_task(ui.display_ui(self))
             return True
         return False
 
@@ -1925,19 +1982,30 @@ class Lue:
                 self.command_received_event.set()
 
             if not cmd: continue
-            
+
+            # Esc closes whichever overlay or input prompt is active.
+            if cmd == 'escape':
+                self._handle_escape()
+                continue
+
+            # The post-drag selection choice: `c` copies the kept text.
+            if cmd == 'selection_copy':
+                self._handle_selection_copy_action()
+                continue
+
             if cmd == 'toggle_recent_menu':
-                self.show_recent_menu = not self.show_recent_menu
                 if self.show_recent_menu:
-                    self.show_chapter_index = False
-                    self.show_search = False
-                    self.recent_books_list = progress_manager.get_recent_books()
-                    self.recent_menu_selection_idx = 0
-                    # Pause TTS when menu opens
-                    if not self.is_paused:
-                        self.is_paused = True
-                        self._save_extended_progress()
-                        await audio.stop_and_clear_audio(self)
+                    continue
+                self.show_recent_menu = True
+                self.show_chapter_index = False
+                self.show_search = False
+                self.recent_books_list = progress_manager.get_recent_books()
+                self.recent_menu_selection_idx = 0
+                # Pause TTS when menu opens
+                if not self.is_paused:
+                    self.is_paused = True
+                    self._save_extended_progress()
+                    await audio.stop_and_clear_audio(self)
                 # Force UI update
                 asyncio.create_task(ui.display_ui(self))
                 continue
@@ -1945,16 +2013,17 @@ class Lue:
             if cmd == 'toggle_chapter_index':
                 if len(self.chapters) <= 1:
                     continue
-                self.show_chapter_index = not self.show_chapter_index
                 if self.show_chapter_index:
-                    self.show_recent_menu = False
-                    self.show_search = False
-                    self.chapter_index_selection_idx = self.chapter_idx
-                    self._update_chapter_index_scroll()
-                    if not self.is_paused:
-                        self.is_paused = True
-                        self._save_extended_progress()
-                        await audio.stop_and_clear_audio(self)
+                    continue
+                self.show_chapter_index = True
+                self.show_recent_menu = False
+                self.show_search = False
+                self.chapter_index_selection_idx = self.chapter_idx
+                self._update_chapter_index_scroll()
+                if not self.is_paused:
+                    self.is_paused = True
+                    self._save_extended_progress()
+                    await audio.stop_and_clear_audio(self)
                 asyncio.create_task(ui.display_ui(self))
                 continue
 
@@ -2010,10 +2079,6 @@ class Lue:
                 elif cmd == 'select_menu_item':
                     if 0 <= self.chapter_index_selection_idx < len(self.chapters):
                         await self._jump_to_chapter(self.chapter_index_selection_idx)
-                    continue
-                elif cmd == 'toggle_chapter_index':
-                    self.show_chapter_index = False
-                    asyncio.create_task(ui.display_ui(self))
                     continue
                 elif cmd == 'quit':
                     pass
@@ -2073,25 +2138,21 @@ class Lue:
                 self.search_query = self.search_query[:-1]
                 asyncio.create_task(ui.display_ui(self))
                 continue
-            if cmd == 'search_cancel':
-                self.show_search = False
-                self.search_input_mode = False
-                asyncio.create_task(ui.display_ui(self))
-                continue
 
             if cmd == 'search':
+                if self.show_search:
+                    continue
                 # Search is only available while TTS is paused (user spec).
                 if not self.is_paused:
                     continue
-                self.show_search = not self.show_search
-                if self.show_search:
-                    self.show_chapter_index = False
-                    self.show_recent_menu = False
-                    self.search_input_mode = True
-                    self.search_query = ""
-                    self.search_matches = []
-                    self.search_selection_idx = 0
-                    self.search_scroll_offset = 0
+                self.show_search = True
+                self.show_chapter_index = False
+                self.show_recent_menu = False
+                self.search_input_mode = True
+                self.search_query = ""
+                self.search_matches = []
+                self.search_selection_idx = 0
+                self.search_scroll_offset = 0
                 asyncio.create_task(ui.display_ui(self))
                 continue
 
@@ -2118,12 +2179,6 @@ class Lue:
                 self.note_error = ""
                 asyncio.create_task(ui.display_ui(self))
                 continue
-            if cmd == 'note_cancel':
-                self.note_input_mode = False
-                self.note_buffer = ""
-                self.note_error = ""
-                asyncio.create_task(ui.display_ui(self))
-                continue
             if cmd == 'note_save':
                 self._handle_note_save()
                 asyncio.create_task(ui.display_ui(self))
@@ -2140,10 +2195,6 @@ class Lue:
                 self.quote_error = ""
                 asyncio.create_task(ui.display_ui(self))
                 continue
-            if cmd == 'quote_cancel':
-                self._cancel_quote()
-                asyncio.create_task(ui.display_ui(self))
-                continue
             if cmd == 'quote_save':
                 self._save_quote()
                 asyncio.create_task(ui.display_ui(self))
@@ -2156,11 +2207,7 @@ class Lue:
 
             if self.show_search:
                 if not self.search_matches:
-                    # Nothing to navigate; only closing keys matter.
-                    if cmd == 'search':
-                        self.show_search = False
-                        self.search_input_mode = False
-                        asyncio.create_task(ui.display_ui(self))
+                    # Nothing to navigate; only Esc (handled above) matters.
                     if cmd != '_resize':
                         # _resize falls through to the generic handler below.
                         continue
@@ -2184,11 +2231,6 @@ class Lue:
                     if 0 <= self.search_selection_idx < len(self.search_matches):
                         c, p, s, _ = self.search_matches[self.search_selection_idx]
                         await self._jump_to_search_match(c, p, s)
-                    continue
-                elif cmd == 'search':
-                    self.show_search = False
-                    self.search_input_mode = False
-                    asyncio.create_task(ui.display_ui(self))
                     continue
                 elif cmd == '_resize':
                     # Pass through: the generic handler resets the resize latch.

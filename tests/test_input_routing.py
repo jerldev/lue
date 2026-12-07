@@ -52,6 +52,79 @@ class TestInputModeGuardsTakePrecedence:
         assert reader.commands[-1] == "note_save"
 
 
+class FakeHandle:
+    def __init__(self):
+        self.cancel_calls = 0
+
+    def cancel(self):
+        self.cancel_calls += 1
+
+    def cancelled(self):
+        return self.cancel_calls > 0
+
+
+class TestLoneEscapeFlush:
+    def test_buffered_single_escape_becomes_an_escape_command(self):
+        class Reader:
+            mouse_sequence_buffer = "\x1b"
+            esc_start_time = 123.0
+
+            def __init__(self):
+                self.commands = []
+
+            def post_command(self, cmd):
+                self.commands.append(cmd)
+
+        reader = Reader()
+        input_handler._flush_lone_escape(reader)
+        assert reader.commands == ["escape"]
+        assert reader.mouse_sequence_buffer == ""
+        assert reader.esc_start_time is None
+
+    def test_full_escape_sequence_is_left_alone(self):
+        class Reader:
+            mouse_sequence_buffer = "\x1b[A"
+            esc_start_time = 123.0
+
+            def __init__(self):
+                self.commands = []
+
+            def post_command(self, cmd):
+                self.commands.append(cmd)
+
+        reader = Reader()
+        input_handler._flush_lone_escape(reader)
+        assert reader.commands == []
+        assert reader.mouse_sequence_buffer == "\x1b[A"
+
+    def test_lone_escape_schedules_one_loop_flush_and_releases_it(self):
+        class FakeLoop:
+            def __init__(self):
+                self.calls = []
+
+            def is_running(self):
+                return True
+
+            def call_later(self, delay, callback, *args):
+                self.calls.append((delay, callback, args))
+                return FakeHandle()
+
+        reader = StubReader()
+        reader.mouse_sequence_buffer = "\x1b"
+        reader.loop = FakeLoop()
+        input_handler._schedule_escape_flush(reader)
+        input_handler._schedule_escape_flush(reader)
+        assert len(reader.loop.calls) == 1
+        delay, callback, args = reader.loop.calls[0]
+        assert delay == 0.05
+        assert callback is input_handler._flush_lone_escape
+        assert args == (reader,)
+        input_handler._flush_lone_escape(reader)
+        assert reader.commands == ["escape"]
+        input_handler._schedule_escape_flush(reader)
+        assert len(reader.loop.calls) == 2
+
+
 class TestQuitWithSearchResultsOpen:
     def test_quit_key_still_quits_in_results_view(self):
         reader = StubReader()
