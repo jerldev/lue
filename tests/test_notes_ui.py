@@ -341,15 +341,14 @@ class TestInputRouting:
             ("quote_char", "H"), "quote_save", "escape", "quote_backspace",
         ]
 
-    def test_n_and_shift_n_open_the_note_modal(self):
-        for key in ("N", "n"):
-            reader = InputStub()
-            input_handler._process_normal_key(reader, key)
-            assert reader.commands == ["add_note"]
-
-    def test_ctrl_n_still_scrolls_down(self):
+    def test_shift_n_opens_the_note_modal(self):
         reader = InputStub()
-        input_handler._process_normal_key(reader, "\u000e")
+        input_handler._process_normal_key(reader, "N")
+        assert reader.commands == ["add_note"]
+
+    def test_lowercase_n_keeps_scrolling_down(self):
+        reader = InputStub()
+        input_handler._process_normal_key(reader, "n")
         assert reader.commands == ["scroll_down"]
 
     def test_n_inside_the_note_is_text(self):

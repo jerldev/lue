@@ -17,7 +17,7 @@ DEFAULT_KEYBOARD_SHORTCUTS = {
         "scroll_page_up": "i",
         "scroll_page_down": "m",
         "scroll_up": "u",
-        "scroll_down": "\u000e",
+        "scroll_down": "n",
         "move_to_top_visible": "t",
         "next_chapter": "x",
         "prev_chapter": "z",
@@ -36,7 +36,7 @@ DEFAULT_KEYBOARD_SHORTCUTS = {
         "cycle_ui_complexity": "v",
         "toggle_chapter_index": "c",
         "search": "/",
-        "add_note": ["N", "n"],
+        "add_note": "N",
         "toggle_notes_menu": "e",
         "toggle_voice_menu": "o",
         "add_bookmark": "d",
@@ -284,7 +284,7 @@ def _process_normal_key(reader, data):
         cmd = 'delete_bookmark'
     elif _matches_shortcut(data, app_shortcuts.get("select_menu_item", "\n")) or data == '\r':
         cmd = 'select_menu_item'
-    elif _matches_shortcut(data, display_shortcuts.get("add_note", ["N", "n"])):
+    elif _matches_shortcut(data, display_shortcuts.get("add_note", "N")):
         cmd = 'add_note'
     elif _matches_shortcut(data, tts_shortcuts.get("play_pause", "p")):
         cmd = 'pause'
@@ -306,7 +306,7 @@ def _process_normal_key(reader, data):
         cmd = 'scroll_page_down'
     elif _matches_shortcut(data, nav_shortcuts.get("scroll_up", "u")):
         cmd = 'scroll_up'
-    elif _matches_shortcut(data, nav_shortcuts.get("scroll_down", "\u000e")):
+    elif _matches_shortcut(data, nav_shortcuts.get("scroll_down", "n")):
         cmd = 'scroll_down'
     elif _matches_shortcut(data, display_shortcuts.get("toggle_auto_scroll", "a")):
         cmd = 'toggle_auto_scroll'

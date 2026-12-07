@@ -7,7 +7,7 @@
         "scroll_page_up": "i",
         "scroll_page_down": "m",
         "scroll_up": "u",
-        "scroll_down": "\u000e",
+        "scroll_down": "n",
         "move_to_top_visible": "t",
         "next_chapter": "x",
         "prev_chapter": "z",
@@ -29,10 +29,7 @@
         "cycle_ui_complexity": "v",
         "toggle_chapter_index": "c",
         "search": "/",
-        "add_note": [
-            "N",
-            "n"
-        ],
+        "add_note": "N",
         "toggle_notes_menu": "e",
         "toggle_voice_menu": "o",
         "add_bookmark": "d",

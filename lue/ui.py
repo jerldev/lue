@@ -513,7 +513,7 @@ def get_compact_subtitle(reader, width):
     prev_sent_key = format_key_for_display(nav_shortcuts.get("prev_sentence", "j"))
     next_sent_key = format_key_for_display(nav_shortcuts.get("next_sentence", "k"))
     scroll_up_key = format_key_for_display(nav_shortcuts.get("scroll_up", "u"))
-    scroll_down_key = format_key_for_display(nav_shortcuts.get("scroll_down", "\u000e"))
+    scroll_down_key = format_key_for_display(nav_shortcuts.get("scroll_down", "n"))
     page_up_key = format_key_for_display(nav_shortcuts.get("scroll_page_up", "i"))
     page_down_key = format_key_for_display(nav_shortcuts.get("scroll_page_down", "m"))
     quit_key = format_key_for_display(app_shortcuts.get("quit", "q"))
@@ -914,11 +914,11 @@ def render_notes_menu_overlay(reader, width, height):
 
     if not total:
         if current == '#nota':
-            empty = "Sin notas todavía ( N o n crea una )"
+            empty = "Sin notas todavía ( N crea una )"
         elif current == '#citas':
             empty = "Sin citas todavía ( seleccioná texto y Enter guarda una )"
         else:
-            empty = "Sin notas ni citas todavía ( N o n crea una, o seleccioná texto y Enter )"
+            empty = "Sin notas ni citas todavía ( N crea una, o seleccioná texto y Enter )"
         panel = Panel(
             Text(empty, style="cyan"),
             title=title,

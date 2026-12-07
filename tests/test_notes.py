@@ -167,20 +167,35 @@ class TestShortcuts:
         root = Path(__file__).parent.parent / "lue" / name
         return json.loads(root.read_text(encoding="utf-8"))
 
+    @staticmethod
+    def _duplicates(sections):
+        owners = {}
+        for section, entries in sections.items():
+            for action, value in entries.items():
+                values = value if isinstance(value, list) else [value]
+                for key in values:
+                    owners.setdefault(key, []).append(f"{section}.{action}")
+        return {key: names for key, names in owners.items() if len(names) > 1}
+
     def test_both_keymaps_register_note_and_notes_menu_keys(self):
         for name in ("keys_default.json", "keys_vim.json"):
             display = self._shortcuts(name)["display_controls"]
-            assert display["add_note"] == ["N", "n"]
+            assert display["add_note"] == "N"
             assert display["toggle_notes_menu"] == "e"
 
-    def test_lowercase_n_also_opens_the_note_modal(self):
+    def test_no_keymap_binds_one_key_to_two_actions(self):
         for name in ("keys_default.json", "keys_vim.json"):
-            display = self._shortcuts(name)["display_controls"]
-            assert "n" in display["add_note"]
+            duplicates = self._duplicates(self._shortcuts(name))
+            assert duplicates == {}, f"{name} collides: {duplicates}"
 
-    def test_default_scroll_down_stays_free_of_n(self):
-        # `n` now opens the note modal, so scrolling moved to Ctrl+N.
-        assert self._shortcuts("keys_default.json")["navigation"]["scroll_down"] == "\u000e"
+    def test_builtin_defaults_do_not_collide(self):
+        from lue.input_handler import DEFAULT_KEYBOARD_SHORTCUTS
+        duplicates = self._duplicates(DEFAULT_KEYBOARD_SHORTCUTS)
+        assert duplicates == {}, f"built-in defaults collide: {duplicates}"
+
+    def test_default_scroll_down_stays_n(self):
+        # The note opener is uppercase N: lowercase n keeps scrolling.
+        assert self._shortcuts("keys_default.json")["navigation"]["scroll_down"] == "n"
 
     def test_e_is_free_in_both_keymaps(self):
         for name in ("keys_default.json", "keys_vim.json"):

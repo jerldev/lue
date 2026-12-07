@@ -29,10 +29,7 @@
         "cycle_ui_complexity": "v",
         "toggle_chapter_index": "c",
         "search": "/",
-        "add_note": [
-            "N",
-            "n"
-        ],
+        "add_note": "N",
         "toggle_notes_menu": "e",
         "toggle_voice_menu": "o",
         "add_bookmark": "d",
