@@ -15,7 +15,7 @@ at the end.
 | `i` | Page up |
 | `m` | Page down |
 | `u` | Scroll up |
-| `n` | Scroll down |
+| `Ctrl+N` | Scroll down |
 | `t` | Go to first visible paragraph |
 | `x` | Next chapter |
 | `z` | Previous chapter |
@@ -36,17 +36,18 @@ at the end.
 
 | Key | Action |
 |-----|--------|
-| `c` | Chapter index (arrows or `j`/`k` to move, `Enter` jumps) |
-| `/` | Text search (paused TTS only; `Enter` searches, browse results, `Esc`/`/` closes) |
-| `N` | Write a note (saved to `~/Documents/LUE/<book>.html`; `Enter` saves, `Esc` cancels) |
-| `e` | **Notes and quotes**: window with every entry; `Tab` filters (All / `#nota` / `#citas`), `Enter` opens the HTML in the browser, `e` closes |
-| `o` | Voices: pick language and voice (Enter applies and keeps reading with the new voice) |
+| `c` | Chapter index (arrows or `j`/`k` to move, `Enter` jumps, `Esc` closes) |
+| `/` | Text search (paused TTS only; `Enter` searches, browse results, `Esc` closes) |
+| `N` or `n` | Write a note (saved to `~/Documents/LUE/<book>.html`; `Enter` saves, `Esc` cancels) |
+| `e` | **Notes and quotes**: window with every entry; `Tab` filters (All / `#nota` / `#citas`), `Enter` opens the HTML in the browser, `Esc` closes |
+| `o` | Voices: pick language and voice (Enter applies and keeps reading with the new voice; `Esc` closes) |
 | `d` | **Drop a bookmark** at the current position (save point, with on-screen confirmation) |
-| `f` | **Saved bookmarks**: window listing every mark; `Enter` jumps to it, `x` deletes |
+| `f` | **Saved bookmarks**: window listing every mark; `Enter` jumps to it, `x` deletes, `Esc` closes |
 | `a` | Auto-scroll on/off |
 | `v` | Cycle UI complexity (simple ↔ full) |
 | `r` | Recent books menu |
 | `Enter` | Select inside a window |
+| `Esc` | Close the active window or text prompt |
 | `q` | Quit |
 
 ## Bookmarks (save points)
@@ -55,7 +56,7 @@ at the end.
   reading, timestamped. A "✓ Marca N guardada" message confirms it.
 - **`f`** opens the book's bookmark list: move with arrows or `j`/`k`
   (wraps around), `Enter` jumps to the mark and closes, **`x`** deletes
-  the selected mark, `f` closes without jumping.
+  the selected mark, `Esc` closes without jumping.
 - Bookmarks are stored in `~/Documents/LUE/<book>.bookmarks.json` (one file
   per book). The `LUE` folder is created automatically on first use.
 - Bookmarks coexist with notes and quotes (`N` and `e`, in
@@ -67,7 +68,7 @@ at the end.
 | Action | Result |
 |--------|--------|
 | Click a sentence | Jumps reading to that sentence (cuts current audio) |
-| Drag over text | Selects and **copies to clipboard** on release ("✓ Copiado"). Then `Enter` opens the author prompt to save it as a quote |
+| Drag over text | Selects and **does not copy** on release: the highlight stays with `c` copy · `Enter` save quote · `Esc` cancel |
 | Click the progress bar | Jumps to that part of the book |
 | Wheel | Scroll |
 
@@ -82,15 +83,16 @@ book (`El quijote.pdf` → `El quijote.html`). Notes (`#nota`) and quotes
 (`#citas`) live together there, with the Tokyo Night theme and a copy
 button on every card.
 
-- **`N`** opens the note box; `Enter` saves (empty discards) and `Esc`
-  cancels. Each note keeps its reading position and timestamp.
-- **Drag over text and release**: it is copied and `Enter: guardar cita`
-  appears. `Enter` asks for the **author manually** (metadata may not have
-  it); another `Enter` stores the quote in the same HTML, and an empty
-  author cancels.
+- **`N` or `n`** opens the note box; `Enter` saves (empty discards) and
+  `Esc` cancels. Each note keeps its reading position and timestamp.
+- **Drag over text and release**: the highlight stays and
+  `c: copiar · Enter: guardar cita · Esc: cancelar` appears. `c` copies to
+  the clipboard; `Enter` asks for the **author manually** (metadata may not
+  have it); another `Enter` stores the quote in the same HTML, and an empty
+  author cancels. `Esc` discards the selection.
 - **`e`** opens the notes and quotes window: `Tab` cycles the filter,
   arrows or `j`/`k` move through the list, `Enter` opens the HTML in your
-  default browser, and `e` closes.
+  default browser, and `Esc` closes.
 - In the browser you can **add, edit and delete** notes and quotes from the
   file's own UI. On Chrome/Brave/Edge the first change asks you to link the
   file ("Vincular archivo") so edits are written straight into it; other
@@ -106,9 +108,9 @@ button on every card.
 | Next / previous paragraph | `l` / `h` | `j` / `k` |
 | Next / previous sentence | `k` / `j` | `)` / `(` |
 | Page up / down | `i` / `m` | `Ctrl+B` / `Ctrl+F` |
-| Scroll up / down | `u` / `n` | `Ctrl+U` / `Ctrl+D` |
+| Scroll up / down | `u` / `Ctrl+N` | `Ctrl+U` / `Ctrl+D` |
 | First visible paragraph | `t` | `H` |
 | Beginning / end of book | `y` / `b` | `g` / `G` |
 
-All other keys (`p`, `c`, `/`, `N`, `e`, `o`, `d`, `f`, `a`, `v`, `r`, `q`,
-`Enter`) match the default profile.
+All other keys (`p`, `c`, `/`, `N`/`n`, `e`, `o`, `d`, `f`, `a`, `v`, `r`, `q`,
+`Enter`, `Esc`) match the default profile.

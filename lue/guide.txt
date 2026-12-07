@@ -10,7 +10,7 @@ Now let’s test sentence-level navigation. Press "j" to return to the previous 
 
 Chapter 3: Page and Scroll Controls
 
-You can scroll through the book without losing the highlighted sentence being read. Do that by pressing "i" to move page up, and "m" to move page down. For smaller adjustments, use "u" to scroll up or "n" to scroll down a row. Navigating with these keys, the mouse wheel, or a trackpad automatically switches Lue to manual mode. In this mode, pressing "a", returns you back to the highlighted sentence and reactivates auto-scroll mode. Auto-scroll works seamlessly with TTS, keeping your reading flow smooth and uninterrupted. "y" takes you to the beginning, and "b" takes you to the end of the book.
+You can scroll through the book without losing the highlighted sentence being read. Do that by pressing "i" to move page up, and "m" to move page down. For smaller adjustments, use "u" to scroll up or "Ctrl+N" to scroll down a row. Navigating with these keys, the mouse wheel, or a trackpad automatically switches Lue to manual mode. In this mode, pressing "a", returns you back to the highlighted sentence and reactivates auto-scroll mode. Auto-scroll works seamlessly with TTS, keeping your reading flow smooth and uninterrupted. "y" takes you to the beginning, and "b" takes you to the end of the book.
 
 
 Chapter 4: Mouse Actions

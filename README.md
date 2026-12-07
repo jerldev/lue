@@ -206,12 +206,15 @@ lue -m 3 path/to/your/book.epub
 | `z` / `x`                               | Move the reading line to the previous or next chapter in the document                          |
 | `c`                                     | Open the chapter index menu to browse and jump to any chapter                                  |
 | `i` / `m`                               | Jump up or down by full pages for rapid navigation through longer documents                    |
-| `u` / `n`                               | Scroll up or down by smaller increments for fine-grained position control                      |
+| `u` / `Ctrl+N`                       | Scroll up or down by smaller increments for fine-grained position control                      |
 | `y` / `b`                               | Jump directly to the beginning or end of the document for quick navigation                     |
 | `r`                                     | Open the recent books menu to quickly switch between 5 last read books                       |
 | `,` / `.`                               | Decrease or increase text-to-speech playback speed (1x to 3x)                                  |
 | `s` / `w`                               | Toggle sentence highlighting or word highlighting on/off                                       |
 | `v`                                     | Cycle through UI complexity modes (Minimal, Medium, Full)                                      |
+| `N` / `n`                               | Write a note saved to the book's HTML file ( `Enter` saves, `Esc` cancels )                     |
+| `e`                                     | Open the notes and quotes window ( `Tab` filters, `Enter` opens the HTML, `Esc` closes )        |
+| `Esc`                                   | Close the active window or input prompt                                                        |
 
 </div>
 
@@ -220,6 +223,7 @@ lue -m 3 path/to/your/book.epub
 - **Click** - Jump to sentence
 - **Scroll** - Navigate content  
 - **Progress bar click** - Jump to position
+- **Drag over text** - Select text; on release choose `c` to copy, `Enter` to save it as a quote, or `Esc` to cancel
 
 ## Customize
 

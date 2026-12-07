@@ -14,7 +14,7 @@ Si usás el perfil **vim** (`keys_vim.json`), las diferencias están al final.
 | `i` | Página arriba |
 | `m` | Página abajo |
 | `u` | Scroll hacia arriba |
-| `n` | Scroll hacia abajo |
+| `Ctrl+N` | Scroll hacia abajo |
 | `t` | Ir al primer párrafo visible |
 | `x` | Capítulo siguiente |
 | `z` | Capítulo anterior |
@@ -35,17 +35,18 @@ Si usás el perfil **vim** (`keys_vim.json`), las diferencias están al final.
 
 | Tecla | Acción |
 |-------|--------|
-| `c` | Índice de capítulos (flechas o `j`/`k` para moverse, `Enter` salta) |
-| `/` | Buscar texto (solo con la voz pausada; `Enter` busca, navega resultados, `Esc`/`/` cierra) |
-| `N` | Escribir una nota (se guarda en `~/Documentos/LUE/<libro>.html`; `Enter` guarda, `Esc` cancela) |
-| `e` | **Notas y citas**: ventana con todas las del libro; `Tab` filtra (Todas / `#nota` / `#citas`), `Enter` abre el HTML en el navegador, `e` cierra |
-| `o` | Voces: elegir idioma y voz (Enter aplica y sigue leyendo con la nueva voz) |
+| `c` | Índice de capítulos (flechas o `j`/`k` para moverse, `Enter` salta, `Esc` cierra) |
+| `/` | Buscar texto (solo con la voz pausada; `Enter` busca, navega resultados, `Esc` cierra) |
+| `N` o `n` | Escribir una nota (se guarda en `~/Documentos/LUE/<libro>.html`; `Enter` guarda, `Esc` cancela) |
+| `e` | **Notas y citas**: ventana con todas las del libro; `Tab` filtra (Todas / `#nota` / `#citas`), `Enter` abre el HTML en el navegador, `Esc` cierra |
+| `o` | Voces: elegir idioma y voz (Enter aplica y sigue leyendo con la nueva voz; `Esc` cierra) |
 | `d` | **Dejar una marca** en la posición actual (punto de salvado, con confirmación en pantalla) |
-| `f` | **Marcas guardadas**: ventana con todos los puntos; `Enter` salta a la marca, `x` elimina |
+| `f` | **Marcas guardadas**: ventana con todos los puntos; `Enter` salta a la marca, `x` elimina, `Esc` cierra |
 | `a` | Auto-scroll on/off |
 | `v` | Cambiar el modo de interfaz (sencilla ↔ completa) |
 | `r` | Menú de libros recientes |
 | `Enter` | Seleccionar dentro de una ventana |
+| `Esc` | Cerrar la ventana o el cuadro de texto activo |
 | `q` | Salir |
 
 ## Marcas (puntos de salvado)
@@ -54,7 +55,7 @@ Si usás el perfil **vim** (`keys_vim.json`), las diferencias están al final.
   leyendo, con fecha y hora. Aparece un "✓ Marca N guardada".
 - **`f`** abre la lista de marcas del libro: movete con flechas o `j`/`k`
   (con envoltura), `Enter` salta a la marca y cierra, **`x`** elimina la
-  marca seleccionada, `f` cierra sin saltar.
+  marca seleccionada, `Esc` cierra sin saltar.
 - Se guardan en `~/Documentos/LUE/<libro>.bookmarks.json` (una por libro).
   La carpeta `LUE` se crea sola la primera vez.
 - Las marcas conviven con las notas y citas (`N` y `e`, en
@@ -66,7 +67,7 @@ Si usás el perfil **vim** (`keys_vim.json`), las diferencias están al final.
 | Acción | Resultado |
 |--------|-----------|
 | Click en una frase | Salta la lectura a esa frase (corta el audio actual) |
-| Arrastrar sobre el texto | Selecciona y al soltar **copia al portapapeles** ("✓ Copiado"). Después, `Enter` abre el autor para guardarla como cita |
+| Arrastrar sobre el texto | Selecciona y, al soltar, **no copia**: deja el texto resaltado con las opciones `c` copiar · `Enter` guardar cita · `Esc` cancelar |
 | Click en la barra de progreso | Salta a esa parte del libro |
 | Rueda | Scroll |
 
@@ -81,14 +82,16 @@ nombre del libro (`El quijote.pdf` → `El quijote.html`). Ahí conviven las
 notas (`#nota`) y las citas (`#citas`), con tema Tokyo Night y botón de
 copiar en cada tarjeta.
 
-- **`N`** abre el cuadro de nota; `Enter` guarda (vacío descarta) y `Esc`
-  cancela. La nota queda con su posición de lectura y fecha.
-- **Seleccioná texto y soltá**: se copia y aparece `Enter: guardar cita`.
-  `Enter` pide el **autor a mano** (puede no estar en los metadatos); otro
-  `Enter` guarda la cita en el mismo HTML, y con el autor vacío se cancela.
+- **`N` o `n`** abren el cuadro de nota; `Enter` guarda (vacío descarta) y
+  `Esc` cancela. La nota queda con su posición de lectura y fecha.
+- **Seleccioná texto y soltá**: el resaltado se mantiene y aparece
+  `c: copiar · Enter: guardar cita · Esc: cancelar`. `c` copia al
+  portapapeles; `Enter` pide el **autor a mano** (puede no estar en los
+  metadatos), otro `Enter` guarda la cita en el mismo HTML y con el autor
+  vacío se cancela. `Esc` descarta la selección.
 - **`e`** abre la ventana de notas y citas: `Tab` cambia el filtro,
   flechas o `j`/`k` recorren la lista, `Enter` abre el HTML en tu navegador
-  por defecto y `e` cierra.
+  por defecto y `Esc` cierra.
 - Al abrir el HTML en el navegador podés **agregar, editar y eliminar**
   notas y citas desde su interfaz. En Chrome/Brave/Edge, la primera vez
   vinculás el archivo ("Vincular archivo") para que los cambios se
@@ -105,9 +108,9 @@ guarden directo en él; en otros navegadores se descarga el HTML
 | Párrafo siguiente / anterior | `l` / `h` | `j` / `k` |
 | Frase siguiente / anterior | `k` / `j` | `)` / `(` |
 | Página arriba / abajo | `i` / `m` | `Ctrl+B` / `Ctrl+F` |
-| Scroll arriba / abajo | `u` / `n` | `Ctrl+U` / `Ctrl+D` |
+| Scroll arriba / abajo | `u` / `Ctrl+N` | `Ctrl+U` / `Ctrl+D` |
 | Primer párrafo visible | `t` | `H` |
 | Comienzo / final del libro | `y` / `b` | `g` / `G` |
 
-El resto de las teclas (`p`, `c`, `/`, `N`, `e`, `o`, `d`, `f`, `a`, `v`, `r`,
-`q`, `Enter`) coincide con el perfil por defecto.
+El resto de las teclas (`p`, `c`, `/`, `N`/`n`, `e`, `o`, `d`, `f`, `a`, `v`, `r`,
+`q`, `Enter`, `Esc`) coincide con el perfil por defecto.
