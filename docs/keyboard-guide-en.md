@@ -38,7 +38,7 @@ at the end.
 |-----|--------|
 | `c` | Chapter index (arrows or `j`/`k` to move, `Enter` jumps, `Esc` closes) |
 | `/` | Text search (paused TTS only; `Enter` searches, browse results, `Esc` closes) |
-| `N` | Write a note (saved to `~/Documents/LUE/<book>.html`; `Enter` saves, `Esc` cancels) |
+| `N` or `g` | Write a note (saved to `~/Documents/LUE/<book>.html`; `Enter` saves, `Esc` cancels) |
 | `e` | **Notes and quotes**: window with every entry; `Tab` filters (All / `#nota` / `#citas`), `Enter` opens the HTML in the browser, `Esc` closes |
 | `o` | Voices: pick language and voice (Enter applies and keeps reading with the new voice; `Esc` closes) |
 | `d` | **Drop a bookmark** at the current position (save point, with on-screen confirmation) |
@@ -83,7 +83,7 @@ book (`El quijote.pdf` → `El quijote.html`). Notes (`#nota`) and quotes
 (`#citas`) live together there, with the Tokyo Night theme and a copy
 button on every card.
 
-- **`N`** opens the note box; `Enter` saves (empty discards) and
+- **`N` or `g`** opens the note box; `Enter` saves (empty discards) and
   `Esc` cancels. Each note keeps its reading position and timestamp.
 - **Drag over text and release**: the highlight stays and
   `c: copiar · Enter: guardar cita · Esc: cancelar` appears. `c` copies to
@@ -111,6 +111,7 @@ button on every card.
 | Scroll up / down | `u` / `n` | `Ctrl+U` / `Ctrl+D` |
 | First visible paragraph | `t` | `H` |
 | Beginning / end of book | `y` / `b` | `g` / `G` |
+| Open a note | `N` or `g` | `N` or `n` |
 
-All other keys (`p`, `c`, `/`, `N`, `e`, `o`, `d`, `f`, `a`, `v`, `r`, `q`,
+All other keys (`p`, `c`, `/`, `e`, `o`, `d`, `f`, `a`, `v`, `r`, `q`,
 `Enter`, `Esc`) match the default profile.

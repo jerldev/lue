@@ -212,7 +212,7 @@ lue -m 3 path/to/your/book.epub
 | `,` / `.`                               | Decrease or increase text-to-speech playback speed (1x to 3x)                                  |
 | `s` / `w`                               | Toggle sentence highlighting or word highlighting on/off                                       |
 | `v`                                     | Cycle through UI complexity modes (Minimal, Medium, Full)                                      |
-| `N`                                     | Write a note saved to the book's HTML file ( `Enter` saves, `Esc` cancels )                     |
+| `N` / `g`                               | Write a note saved to the book's HTML file ( `Enter` saves, `Esc` cancels )                     |
 | `e`                                     | Open the notes and quotes window ( `Tab` filters, `Enter` opens the HTML, `Esc` closes )        |
 | `Esc`                                   | Close the active window or input prompt                                                        |
 

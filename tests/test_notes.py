@@ -178,9 +178,10 @@ class TestShortcuts:
         return {key: names for key, names in owners.items() if len(names) > 1}
 
     def test_both_keymaps_register_note_and_notes_menu_keys(self):
+        assert self._shortcuts("keys_default.json")["display_controls"]["add_note"] == ["N", "g"]
+        assert self._shortcuts("keys_vim.json")["display_controls"]["add_note"] == ["N", "n"]
         for name in ("keys_default.json", "keys_vim.json"):
             display = self._shortcuts(name)["display_controls"]
-            assert display["add_note"] == "N"
             assert display["toggle_notes_menu"] == "e"
 
     def test_no_keymap_binds_one_key_to_two_actions(self):

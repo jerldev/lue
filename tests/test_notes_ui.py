@@ -346,6 +346,11 @@ class TestInputRouting:
         input_handler._process_normal_key(reader, "N")
         assert reader.commands == ["add_note"]
 
+    def test_g_also_opens_the_note_modal(self):
+        reader = InputStub()
+        input_handler._process_normal_key(reader, "g")
+        assert reader.commands == ["add_note"]
+
     def test_lowercase_n_keeps_scrolling_down(self):
         reader = InputStub()
         input_handler._process_normal_key(reader, "n")
@@ -443,4 +448,5 @@ class TestOverlayRendering:
         console.print(panel)
         text = console.export_text()
         assert "Sin notas" in text
+        assert "N o g" in text
         assert "Esc cierra" in text

@@ -913,12 +913,15 @@ def render_notes_menu_overlay(reader, width, height):
         return panel, min(70, width - 4), 5
 
     if not total:
+        note_keys = format_shortcut_list(
+            get_keyboard_shortcuts().get("display_controls", {}).get("add_note", ["N", "g"])
+        )
         if current == '#nota':
-            empty = "Sin notas todavía ( N crea una )"
+            empty = f"Sin notas todavía ( {note_keys} crea una )"
         elif current == '#citas':
             empty = "Sin citas todavía ( seleccioná texto y Enter guarda una )"
         else:
-            empty = "Sin notas ni citas todavía ( N crea una, o seleccioná texto y Enter )"
+            empty = f"Sin notas ni citas todavía ( {note_keys} crea una, o seleccioná texto y Enter )"
         panel = Panel(
             Text(empty, style="cyan"),
             title=title,
@@ -1619,3 +1622,10 @@ def format_key_for_display(key):
             return f"^{chr(char_code + 96)}"
     
     return key
+
+
+def format_shortcut_list(value):
+    """Render one or more bound keys as 'N o g' for hints."""
+    values = value if isinstance(value, list) else [value]
+    return " o ".join(format_key_for_display(key) for key in values)
+

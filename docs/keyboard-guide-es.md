@@ -37,7 +37,7 @@ Si usás el perfil **vim** (`keys_vim.json`), las diferencias están al final.
 |-------|--------|
 | `c` | Índice de capítulos (flechas o `j`/`k` para moverse, `Enter` salta, `Esc` cierra) |
 | `/` | Buscar texto (solo con la voz pausada; `Enter` busca, navega resultados, `Esc` cierra) |
-| `N` | Escribir una nota (se guarda en `~/Documentos/LUE/<libro>.html`; `Enter` guarda, `Esc` cancela) |
+| `N` o `g` | Escribir una nota (se guarda en `~/Documentos/LUE/<libro>.html`; `Enter` guarda, `Esc` cancela) |
 | `e` | **Notas y citas**: ventana con todas las del libro; `Tab` filtra (Todas / `#nota` / `#citas`), `Enter` abre el HTML en el navegador, `Esc` cierra |
 | `o` | Voces: elegir idioma y voz (Enter aplica y sigue leyendo con la nueva voz; `Esc` cierra) |
 | `d` | **Dejar una marca** en la posición actual (punto de salvado, con confirmación en pantalla) |
@@ -82,7 +82,7 @@ nombre del libro (`El quijote.pdf` → `El quijote.html`). Ahí conviven las
 notas (`#nota`) y las citas (`#citas`), con tema Tokyo Night y botón de
 copiar en cada tarjeta.
 
-- **`N`** abre el cuadro de nota; `Enter` guarda (vacío descarta) y
+- **`N` o `g`** abren el cuadro de nota; `Enter` guarda (vacío descarta) y
   `Esc` cancela. La nota queda con su posición de lectura y fecha.
 - **Seleccioná texto y soltá**: el resaltado se mantiene y aparece
   `c: copiar · Enter: guardar cita · Esc: cancelar`. `c` copia al
@@ -111,6 +111,7 @@ guarden directo en él; en otros navegadores se descarga el HTML
 | Scroll arriba / abajo | `u` / `n` | `Ctrl+U` / `Ctrl+D` |
 | Primer párrafo visible | `t` | `H` |
 | Comienzo / final del libro | `y` / `b` | `g` / `G` |
+| Abrir nota | `N` o `g` | `N` o `n` |
 
-El resto de las teclas (`p`, `c`, `/`, `N`, `e`, `o`, `d`, `f`, `a`, `v`, `r`,
+El resto de las teclas (`p`, `c`, `/`, `e`, `o`, `d`, `f`, `a`, `v`, `r`,
 `q`, `Enter`, `Esc`) coincide con el perfil por defecto.

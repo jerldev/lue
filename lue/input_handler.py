@@ -36,7 +36,7 @@ DEFAULT_KEYBOARD_SHORTCUTS = {
         "cycle_ui_complexity": "v",
         "toggle_chapter_index": "c",
         "search": "/",
-        "add_note": "N",
+        "add_note": ["N", "g"],
         "toggle_notes_menu": "e",
         "toggle_voice_menu": "o",
         "add_bookmark": "d",
@@ -284,7 +284,7 @@ def _process_normal_key(reader, data):
         cmd = 'delete_bookmark'
     elif _matches_shortcut(data, app_shortcuts.get("select_menu_item", "\n")) or data == '\r':
         cmd = 'select_menu_item'
-    elif _matches_shortcut(data, display_shortcuts.get("add_note", "N")):
+    elif _matches_shortcut(data, display_shortcuts.get("add_note", ["N", "g"])):
         cmd = 'add_note'
     elif _matches_shortcut(data, tts_shortcuts.get("play_pause", "p")):
         cmd = 'pause'
