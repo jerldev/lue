@@ -180,7 +180,20 @@ async def _producer_loop(reader):
                 
                 # Create sanitized version for TTS
                 sanitized_text = content_parser.sanitize_text_for_tts(original_text)
-                
+
+                # Punctuation-only fragments ("...", ". . .") sanitize to
+                # nothing speakable. Edge TTS raises NoAudioReceived for
+                # them, and the error retry would stall the whole book, so
+                # skip the fragment and keep reading the next sentence.
+                if not any(char.isalnum() for char in sanitized_text):
+                    next_pos = reader._advance_position(producer_pos, wrap=False)
+                    if merged and next_pos:
+                        next_pos = reader._advance_position(next_pos, wrap=False)
+                    if not next_pos:
+                        break
+                    producer_pos = next_pos
+                    continue
+
                 timing_info = None
                 
                 # Use the timing-aware method if available
